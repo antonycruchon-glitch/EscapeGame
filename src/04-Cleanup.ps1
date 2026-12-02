@@ -97,7 +97,7 @@ function Remove-Evidence {
     .SYNOPSIS
         Remet la machine à l'état initial, quelle que soit la mission.
     .DESCRIPTION
-        Lit registre.json et défait chaque entrée : arrête le processus (seulement si le PID porte
+        Lit registre.json et défait chaque entrée (processus d'abord, puis sources, puis chemins) : arrête le processus (seulement si le PID porte
         encore le chemin enregistré), retire la source d'événements, supprime les chemins. Supprime
         ensuite le dossier de travail. Ne lève jamais d'erreur (le finally de Start-EscapeGame
         l'appelle) et peut être relancé autant de fois que l'on veut.
@@ -126,6 +126,11 @@ function Remove-Evidence {
         if (@($avertissements).Count -gt 0) {
             [void]$erreurs.Add('registre.json est illisible : les preuves ne peuvent pas être défaites.')
         }
+
+        # Ordre de défaite : d'abord les processus (ils verrouillent leurs fichiers), puis les sources
+        # d'événements, puis les chemins, quel que soit l'ordre d'inscription.
+        $ordre = @{ processus = 0; source_evenement = 1; chemin = 2 }
+        $entrees = @($entrees | Sort-Object { if ($ordre.ContainsKey([string]$_.Kind)) { $ordre[[string]$_.Kind] } else { 9 } })
 
         foreach ($entree in $entrees) {
             try {
