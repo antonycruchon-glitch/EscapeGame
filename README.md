@@ -4,7 +4,7 @@ Jeu d'enquête en console : le joueur résout des indices avec de vraies cmdlets
 machine où le script a posé de fausses preuves (processus, journal d'événements, fichier caché,
 connexion réseau). À la fin, tout est nettoyé.
 
-> Squelette : les parties marquées « À compléter » sont à écrire par le lot 8 (responsable : Anthony).
+> V1 : une mission livrée (« Le fichier fantôme »), d'autres s'ajoutent sans toucher au code (voir plus bas).
 
 ## Prérequis
 
@@ -23,7 +23,23 @@ connexion réseau). À la fin, tout est nettoyé.
 .\Start-EscapeGame.ps1
 ```
 
-À compléter : paramètres disponibles (`-Mission`, `-DureeMaxMinutes`, `-Dossier`, `-CheminMissions`).
+Sans paramètre, le jeu propose la liste des missions. Paramètres facultatifs :
+
+| Paramètre | Rôle | Par défaut |
+| --- | --- | --- |
+| `-Mission` | Id d'une mission, pour la lancer sans passer par le menu | menu de choix |
+| `-DureeMaxMinutes` | Limite de temps de la partie | 30 |
+| `-Dossier` | Dossier de travail (preuves et registre), supprimé à la fin | `C:\ProgramData\EscapeGame` |
+| `-CheminMissions` | Dossier des missions | `missions\` à côté du script |
+
+Exemple : `.\Start-EscapeGame.ps1 -Mission fichier-fantome -DureeMaxMinutes 20`
+
+Déroulement : le script vérifie les prérequis, pose les preuves, affiche l'histoire, puis le joueur répond
+(`R`), demande une aide (`A`) ou abandonne (`Q`). À la fin (réussite, échec, abandon, erreur ou Ctrl+C),
+les preuves sont supprimées et la machine revient à son état initial.
+
+**Score** = 100 − 10 par aide − 5 par erreur − 1 par minute entière au-delà de 10, jamais sous 0.
+**Verdict** : `Resolu` si tous les indices sont validés dans le temps imparti, sinon `Echec` (abandon compris).
 
 ## Ajouter une mission
 
@@ -57,7 +73,28 @@ Invoke-Pester .\tests
 ```
 
 Un fichier de tests par lot dans `tests/`. Les lots 2, 3, 4 (preuves réelles) et 8 se testent sur la
-VM, en administrateur. À compléter : tests manuels documentés (entrée, sortie attendue, sortie obtenue).
+VM, en administrateur ; les lots 1, 5, 6 et 7 n'ont pas besoin de droits particuliers.
+
+### Tests manuels
+
+Ce que Pester ne peut pas vérifier (affichage, interruption, usage réel). Compléter la dernière colonne
+lors de la recette.
+
+| # | Action | Résultat attendu | Résultat obtenu |
+| --- | --- | --- | --- |
+| 1 | Lancer `.\Start-EscapeGame.ps1` depuis PowerShell 7 (`pwsh`) | Message d'erreur demandant Windows PowerShell 5.1, rien n'est posé | à remplir |
+| 2 | Lancer le script depuis une session non administrateur | Message d'erreur demandant les droits d'administrateur | à remplir |
+| 3 | Lancer le script en administrateur, choisir la mission, taper une saisie invalide (`abc`, `0`, `9`) | Message d'erreur en rouge, le choix est redemandé | à remplir |
+| 4 | Pendant la partie, dans une 2e fenêtre : `Get-Process sys_helper` | Un processus `sys_helper` est visible | à remplir |
+| 5 | Dans la 2e fenêtre : `Get-NetTCPConnection -OwningProcess (Get-Process sys_helper).Id` | Une connexion vers `127.66.6.6:4444`, état Established | à remplir |
+| 6 | Dans la 2e fenêtre : `Get-EventLog -LogName Application -Source NightSync -Newest 1` | L'événement 4001 est affiché | à remplir |
+| 7 | Dans la 2e fenêtre : `Get-ChildItem C:\ProgramData\EscapeGame\profils\m.durand -Force` | `.note.txt` est visible avec `-Force`, absent sans | à remplir |
+| 8 | Demander les deux aides, puis une 3e fois | Les 2 aides s'affichent, puis « plus d'aide » ; le score baisse de 10 par aide | à remplir |
+| 9 | Répondre juste à tous les indices | Écran de fin vert, verdict `Resolu`, dénouement affiché | à remplir |
+| 10 | Quitter avec `Q` en cours de partie | Écran de fin rouge, verdict `Echec` | à remplir |
+| 11 | Appuyer sur Ctrl+C en cours de partie, puis `Get-Process sys_helper` | Plus de processus, le dossier `C:\ProgramData\EscapeGame` n'existe plus | à remplir |
+| 12 | Après chaque partie : `Get-EventLog -LogName Application -Source NightSync` | La source n'existe plus (les anciens événements peuvent rester, voir limites) | à remplir |
+| 13 | Déposer une 2e mission dans `missions\` et relancer | La mission apparaît dans le menu et se joue | à remplir |
 
 ## Structure
 
@@ -72,4 +109,7 @@ tests/                 un fichier de tests Pester par lot
 
 - La limite de temps n'est contrôlée qu'après chaque action du joueur (la saisie bloque la boucle).
 - La connexion réseau est simulée en boucle locale (127.x.x.x) : aucun trafic ne sort de la machine.
-- À compléter au fil du projet.
+- Windows ne permet pas de retirer un seul événement du journal Application : après plusieurs parties, les
+  événements des anciennes parties restent visibles (la source, elle, est supprimée).
+- Le chronomètre démarre après la préparation de la machine et l'affichage de l'histoire.
+- Le processus intrus est une copie de `powershell.exe` renommée : un antivirus peut le signaler.

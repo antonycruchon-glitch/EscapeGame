@@ -16,6 +16,46 @@ foreach ($fichierLot in Get-ChildItem -Path (Join-Path $PSScriptRoot 'src') -Fil
     . $fichierLot.FullName
 }
 
+function Test-Administrator {
+    <#
+    .SYNOPSIS
+        $true si la session PowerShell tourne en administrateur.
+    #>
+    [CmdletBinding()]
+    param()
+
+    $identite = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+    (New-Object System.Security.Principal.WindowsPrincipal($identite)).IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+function Get-PowerShellVersion {
+    <#
+    .SYNOPSIS
+        Version de PowerShell en cours (une fonction à part pour pouvoir la simuler dans les tests).
+    #>
+    [CmdletBinding()]
+    param()
+
+    $PSVersionTable.PSVersion
+}
+
+function Test-GamePrerequisite {
+    <#
+    .SYNOPSIS
+        Vérifie Windows PowerShell 5.1 et les droits d'administrateur ; lève une erreur claire sinon.
+    #>
+    [CmdletBinding()]
+    param()
+
+    $version = Get-PowerShellVersion
+    if (($version.Major -ne 5) -or ($version.Minor -ne 1)) {
+        throw "Ce jeu demande Windows PowerShell 5.1 (version détectée : $version). Lancez powershell.exe, pas pwsh.exe."
+    }
+    if (-not (Test-Administrator)) {
+        throw 'Ce jeu demande une session PowerShell lancée en administrateur (clic droit, « Exécuter en tant qu''administrateur »).'
+    }
+}
+
 function Start-EscapeGame {
     <#
     .SYNOPSIS
@@ -39,20 +79,99 @@ function Start-EscapeGame {
         Dossier de travail du jeu (preuves et registre), supprimé à la fin.
     .PARAMETER CheminMissions
         Dossier des missions.
+    .PARAMETER PassThru
+        Retourne l'état final de la partie (utile pour les tests ; rien n'est retourné sinon).
     #>
     [CmdletBinding()]
     param(
         [string]$Mission,
         [int]$DureeMaxMinutes = 30,
         [string]$Dossier = (Join-Path $env:ProgramData 'EscapeGame'),
-        [string]$CheminMissions = (Join-Path $PSScriptRoot 'missions')
+        [string]$CheminMissions = (Join-Path $PSScriptRoot 'missions'),
+        [switch]$PassThru
     )
 
+    # Rien n'est posé tant que les prérequis ne sont pas remplis : pas de nettoyage à faire en cas d'échec ici.
+    Test-GamePrerequisite
+
+    $etat = $null
     try {
-        throw 'Lot 8 : Start-EscapeGame est à implémenter.'
+        $id = $Mission
+        if (-not $id) {
+            $liste = @(Get-MissionList -Chemin $CheminMissions)
+            if ($liste.Count -eq 0) {
+                throw "Aucune mission dans $CheminMissions."
+            }
+            $id = Select-Mission -Missions $liste
+            if (-not $id) {
+                Show-Message -Texte 'À bientôt.' -Type Info
+                return
+            }
+        }
+
+        $missionChargee = Import-Mission -Chemin $CheminMissions -Id $id -Dossier $Dossier
+        $etat = New-GameState -Mission $missionChargee -DureeMaxMinutes $DureeMaxMinutes
+
+        Show-Message -Texte 'Préparation de la machine...' -Type Info
+        $systemeOk = Initialize-SystemEvidence -Mission $missionChargee -Dossier $Dossier
+        $tracesOk = Initialize-TraceEvidence -Mission $missionChargee -Dossier $Dossier
+        if (-not ($systemeOk -and $tracesOk)) {
+            throw 'Les preuves de la mission n''ont pas pu être mises en place.'
+        }
+
+        Show-Story -Mission $missionChargee
+        # Le chronomètre démarre une fois la machine prête et l'histoire affichée.
+        $etat.Debut = Get-Date
+
+        while (Get-CurrentClue -Etat $etat) {
+            if ((Get-RemainingTime -Etat $etat).TotalSeconds -le 0) {
+                Show-Message -Texte 'Temps écoulé !' -Type Erreur
+                break
+            }
+
+            $choix = Show-Menu -Etat $etat
+            if ($choix -eq 'Q') {
+                $etat.Abandon = $true
+                break
+            }
+            elseif ($choix -eq 'A') {
+                $aide = Get-Hint -Etat $etat
+                if ($aide) {
+                    Show-Message -Texte "Aide : $aide" -Type Info
+                }
+                else {
+                    Show-Message -Texte 'Il n''y a plus d''aide pour cet indice.' -Type Info
+                }
+            }
+            else {
+                $reponse = Read-PlayerAnswer
+                if ([string]::IsNullOrWhiteSpace($reponse)) {
+                    Show-Message -Texte 'Réponse vide.' -Type Erreur
+                }
+                elseif (Test-Answer -Etat $etat -Reponse $reponse) {
+                    Show-Message -Texte 'Bonne réponse !' -Type Succes
+                }
+                else {
+                    Show-Message -Texte 'Ce n''est pas la bonne réponse.' -Type Erreur
+                }
+            }
+        }
+
+        Show-EndScreen -Etat $etat
     }
     finally {
-        Remove-Evidence -Dossier $Dossier | Out-Null
+        # Quoi qu'il arrive : fin normale, abandon, erreur ou Ctrl+C.
+        $nettoyage = Remove-Evidence -Dossier $Dossier
+        if (@($nettoyage.Erreurs).Count -gt 0) {
+            Show-Message -Texte ('Nettoyage incomplet : ' + (@($nettoyage.Erreurs) -join ' | ')) -Type Erreur
+        }
+        else {
+            Show-Message -Texte 'La machine est revenue à son état initial.' -Type Info
+        }
+    }
+
+    if ($PassThru) {
+        $etat
     }
 }
 

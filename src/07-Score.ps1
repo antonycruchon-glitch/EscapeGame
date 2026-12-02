@@ -18,7 +18,12 @@ function Get-RemainingTime {
         [Parameter(Mandatory)]$Etat
     )
 
-    throw 'Lot 7 : Get-RemainingTime est à implémenter.'
+    $ecoule = (Get-Date) - $Etat.Debut
+    $restant = [timespan]::FromMinutes($Etat.DureeMaxMinutes) - $ecoule
+    if ($restant -lt [timespan]::Zero) {
+        return [timespan]::Zero
+    }
+    $restant
 }
 
 function Get-Score {
@@ -33,7 +38,10 @@ function Get-Score {
         [Parameter(Mandatory)]$Etat
     )
 
-    throw 'Lot 7 : Get-Score est à implémenter.'
+    $minutes = [int][math]::Floor(((Get-Date) - $Etat.Debut).TotalMinutes)
+    $penaliteTemps = [math]::Max(0, $minutes - 10)
+    $score = 100 - (10 * $Etat.Aides) - (5 * $Etat.Erreurs) - $penaliteTemps
+    [int][math]::Max(0, [math]::Min(100, $score))
 }
 
 function Get-Verdict {
@@ -48,7 +56,14 @@ function Get-Verdict {
         [Parameter(Mandatory)]$Etat
     )
 
-    throw 'Lot 7 : Get-Verdict est à implémenter.'
+    $total = @($Etat.Mission.indices).Count
+    $ecoule = (Get-Date) - $Etat.Debut
+    $dansLeTemps = $ecoule -le [timespan]::FromMinutes($Etat.DureeMaxMinutes)
+
+    if ((-not $Etat.Abandon) -and ($Etat.IndicesValides -ge $total) -and $dansLeTemps) {
+        return 'Resolu'
+    }
+    'Echec'
 }
 
 function Show-EndScreen {
@@ -63,5 +78,18 @@ function Show-EndScreen {
         [Parameter(Mandatory)]$Etat
     )
 
-    throw 'Lot 7 : Show-EndScreen est à implémenter.'
+    $verdict = Get-Verdict -Etat $Etat
+    $score = Get-Score -Etat $Etat
+    $total = @($Etat.Mission.indices).Count
+    $ecoule = (Get-Date) - $Etat.Debut
+    $couleur = if ($verdict -eq 'Resolu') { 'Green' } else { 'Red' }
+    $titre = if ($verdict -eq 'Resolu') { 'MISSION RÉSOLUE' } else { 'MISSION ÉCHOUÉE' }
+
+    Write-Host ''
+    Write-Host ('=== {0} ===' -f $titre) -ForegroundColor $couleur
+    Write-Host ('Score : {0}/100' -f $score) -ForegroundColor $couleur
+    Write-Host ('Indices résolus : {0}/{1}   Aides : {2}   Erreurs : {3}   Temps : {4} min {5:00} s' -f $Etat.IndicesValides, $total, $Etat.Aides, $Etat.Erreurs, [int][math]::Floor($ecoule.TotalMinutes), $ecoule.Seconds)
+    Write-Host ''
+    Write-Host $Etat.Mission.denouement
+    Write-Host ''
 }

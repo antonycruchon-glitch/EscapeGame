@@ -5,6 +5,8 @@
 
 BeforeAll {
     . (Join-Path $PSScriptRoot '..\src\04-Cleanup.ps1')
+    . (Join-Path $PSScriptRoot '..\src\02-SystemEvidence.ps1')
+    . (Join-Path $PSScriptRoot '..\src\03-TraceEvidence.ps1')
 }
 
 Describe 'Lot 4 - Register-Evidence' {
@@ -233,6 +235,33 @@ Describe 'Lot 4 - Test-EvidenceClean' {
 }
 
 Describe 'Lot 4 - Remove-Evidence avec les vraies preuves (VM, administrateur)' {
-    # Entrée : preuves posées par les lots 2 et 3 avec la mission de test.
-    It 'ne laisse aucun processus, source d''événements ni fichier (Test-EvidenceClean)' -Skip { }
+    # Entrée : preuves posées par les lots 2 et 3 avec une mission de test.
+    BeforeAll {
+        $script:DossierVm = Join-Path $env:TEMP ('EscapeGameTest4vm-' + [guid]::NewGuid().ToString('N'))
+        $script:MissionVm = [pscustomobject]@{
+            preuves = @(
+                [pscustomobject]@{ type = 'processus'; nom = 'sys_helper_t4' },
+                [pscustomobject]@{ type = 'connexion'; processus = 'sys_helper_t4'; adresse = '127.66.6.9'; port = 4448 },
+                [pscustomobject]@{ type = 'evenement'; source = 'NightSyncT4'; id = 4004; message = 'Test lot 4' },
+                [pscustomobject]@{ type = 'fichier_cache'; dossier = 'm.t4'; nom = '.note.txt'; contenu = 'T4' }
+            )
+        }
+    }
+
+    AfterAll {
+        try { Remove-Evidence -Dossier $script:DossierVm | Out-Null } catch { }
+    }
+
+    It 'ne laisse aucun processus, source d''événements ni fichier (Test-EvidenceClean)' {
+        Initialize-SystemEvidence -Mission $script:MissionVm -Dossier $script:DossierVm | Should -BeTrue
+        Initialize-TraceEvidence -Mission $script:MissionVm -Dossier $script:DossierVm | Should -BeTrue
+        Get-Process -Name 'sys_helper_t4' -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty
+        Test-EvidenceClean -Dossier $script:DossierVm -Source 'NightSyncT4' | Should -BeFalse
+
+        $resultat = Remove-Evidence -Dossier $script:DossierVm
+
+        @($resultat.Erreurs) | Should -BeNullOrEmpty
+        Get-Process -Name 'sys_helper_t4' -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        Test-EvidenceClean -Dossier $script:DossierVm -Source 'NightSyncT4' | Should -BeTrue
+    }
 }

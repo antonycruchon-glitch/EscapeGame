@@ -42,7 +42,11 @@ function Get-CurrentClue {
         [Parameter(Mandatory)]$Etat
     )
 
-    throw 'Lot 5 : Get-CurrentClue est à implémenter.'
+    $indices = @($Etat.Mission.indices)
+    if ($Etat.IndiceCourant -ge $indices.Count) {
+        return $null
+    }
+    $indices[$Etat.IndiceCourant]
 }
 
 function Test-Answer {
@@ -68,7 +72,30 @@ function Test-Answer {
         [AllowNull()][AllowEmptyString()][string]$Reponse
     )
 
-    throw 'Lot 5 : Test-Answer est à implémenter.'
+    $indice = Get-CurrentClue -Etat $Etat
+    if (-not $indice) {
+        return $false
+    }
+
+    # Minuscules, sans espaces autour, espaces multiples réduits à un seul.
+    $normaliser = { param($texte) ((([string]$texte).Trim()) -replace '\s+', ' ').ToLowerInvariant() }
+
+    $saisie = & $normaliser $Reponse
+    if ($saisie -eq '') {
+        return $false
+    }
+
+    foreach ($attendue in @($indice.reponse)) {
+        if ($saisie -eq (& $normaliser $attendue)) {
+            $Etat.IndicesValides = $Etat.IndicesValides + 1
+            $Etat.IndiceCourant = $Etat.IndiceCourant + 1
+            $Etat.AidesIndice = 0
+            return $true
+        }
+    }
+
+    $Etat.Erreurs = $Etat.Erreurs + 1
+    $false
 }
 
 function Get-Hint {
@@ -86,5 +113,18 @@ function Get-Hint {
         [Parameter(Mandatory)]$Etat
     )
 
-    throw 'Lot 5 : Get-Hint est à implémenter.'
+    $indice = Get-CurrentClue -Etat $Etat
+    if (-not $indice) {
+        return $null
+    }
+
+    $aides = @($indice.aides)
+    if ($Etat.AidesIndice -ge $aides.Count) {
+        return $null
+    }
+
+    $texte = [string]$aides[$Etat.AidesIndice]
+    $Etat.Aides = $Etat.Aides + 1
+    $Etat.AidesIndice = $Etat.AidesIndice + 1
+    $texte
 }

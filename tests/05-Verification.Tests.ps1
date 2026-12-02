@@ -26,20 +26,96 @@ Describe 'Lot 5 - New-GameState' {
 }
 
 Describe 'Lot 5 - Get-CurrentClue' {
-    It 'retourne le premier indice au départ' -Skip { }
-    It 'retourne $null quand tous les indices sont validés' -Skip { }
+    It 'retourne le premier indice au départ' {
+        $etat = New-GameState -Mission $script:Mission
+        (Get-CurrentClue -Etat $etat).enonce | Should -Be 'Q1'
+    }
+
+    It 'retourne $null quand tous les indices sont validés' {
+        $etat = New-GameState -Mission $script:Mission
+        $etat.IndiceCourant = 2
+        Get-CurrentClue -Etat $etat | Should -BeNullOrEmpty
+    }
 }
 
 Describe 'Lot 5 - Test-Answer' {
-    It 'accepte la bonne réponse et passe à l''indice suivant' -Skip { }
-    It 'ignore la casse et les espaces autour de la réponse' -Skip { }
-    It 'accepte chacune des réponses d''une liste' -Skip { }
-    It 'refuse une mauvaise réponse et ajoute 1 à Erreurs' -Skip { }
-    It 'refuse une réponse vide ou $null sans pénalité et sans planter' -Skip { }
+    BeforeEach {
+        $script:Etat = New-GameState -Mission $script:Mission
+    }
+
+    It 'accepte la bonne réponse et passe à l''indice suivant' {
+        Test-Answer -Etat $script:Etat -Reponse 'sys_helper' | Should -BeTrue
+        $script:Etat.IndicesValides | Should -Be 1
+        $script:Etat.IndiceCourant | Should -Be 1
+        $script:Etat.Erreurs | Should -Be 0
+    }
+
+    It 'ignore la casse et les espaces autour de la réponse' {
+        Test-Answer -Etat $script:Etat -Reponse '   SYS_Helper  ' | Should -BeTrue
+    }
+
+    It 'réduit les espaces multiples' {
+        $script:Etat.IndiceCourant = 1
+        Test-Answer -Etat $script:Etat -Reponse '127.66.6.6    4444' | Should -BeTrue
+    }
+
+    It 'accepte chacune des réponses d''une liste' {
+        $script:Etat.IndiceCourant = 1
+        Test-Answer -Etat $script:Etat -Reponse '127.66.6.6:4444' | Should -BeTrue
+        $autre = New-GameState -Mission $script:Mission
+        $autre.IndiceCourant = 1
+        Test-Answer -Etat $autre -Reponse '127.66.6.6 4444' | Should -BeTrue
+    }
+
+    It 'refuse une mauvaise réponse et ajoute 1 à Erreurs' {
+        Test-Answer -Etat $script:Etat -Reponse 'autre chose' | Should -BeFalse
+        $script:Etat.Erreurs | Should -Be 1
+        $script:Etat.IndiceCourant | Should -Be 0
+        $script:Etat.IndicesValides | Should -Be 0
+    }
+
+    It 'refuse une réponse vide ou $null sans pénalité et sans planter' {
+        Test-Answer -Etat $script:Etat -Reponse '' | Should -BeFalse
+        Test-Answer -Etat $script:Etat -Reponse $null | Should -BeFalse
+        Test-Answer -Etat $script:Etat -Reponse '   ' | Should -BeFalse
+        $script:Etat.Erreurs | Should -Be 0
+    }
+
+    It 'retourne $false sans planter quand tous les indices sont validés' {
+        $script:Etat.IndiceCourant = 2
+        Test-Answer -Etat $script:Etat -Reponse 'sys_helper' | Should -BeFalse
+        $script:Etat.Erreurs | Should -Be 0
+    }
+
+    It 'remet AidesIndice à 0 après une bonne réponse' {
+        $script:Etat.AidesIndice = 2
+        Test-Answer -Etat $script:Etat -Reponse 'sys_helper' | Out-Null
+        $script:Etat.AidesIndice | Should -Be 0
+    }
 }
 
 Describe 'Lot 5 - Get-Hint' {
-    It 'sert la première puis la deuxième aide, en comptant chacune dans Aides' -Skip { }
-    It 'retourne $null sans pénalité quand il n''y a plus d''aide' -Skip { }
-    It 'repart de la première aide après un indice validé' -Skip { }
+    BeforeEach {
+        $script:Etat = New-GameState -Mission $script:Mission
+    }
+
+    It 'sert la première puis la deuxième aide, en comptant chacune dans Aides' {
+        Get-Hint -Etat $script:Etat | Should -Be 'a1'
+        Get-Hint -Etat $script:Etat | Should -Be 'a2'
+        $script:Etat.Aides | Should -Be 2
+    }
+
+    It 'retourne $null sans pénalité quand il n''y a plus d''aide' {
+        Get-Hint -Etat $script:Etat | Out-Null
+        Get-Hint -Etat $script:Etat | Out-Null
+        Get-Hint -Etat $script:Etat | Should -BeNullOrEmpty
+        $script:Etat.Aides | Should -Be 2
+    }
+
+    It 'repart de la première aide après un indice validé' {
+        Get-Hint -Etat $script:Etat | Out-Null
+        Test-Answer -Etat $script:Etat -Reponse 'sys_helper' | Out-Null
+        Get-Hint -Etat $script:Etat | Should -Be 'b1'
+        $script:Etat.Aides | Should -Be 2
+    }
 }
