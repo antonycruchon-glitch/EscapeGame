@@ -147,6 +147,27 @@ Describe 'Lot 4 - Remove-Evidence avec des preuves factices' {
         }
     }
 
+    It 'arrête le processus avant de supprimer ses fichiers, même si le chemin est inscrit en premier' {
+        $bin = Join-Path $script:Dossier 'bin'
+        New-Item -ItemType Directory -Path $bin -Force | Out-Null
+        $exe = Join-Path $bin 'verrou.exe'
+        Copy-Item -LiteralPath $script:PowerShellExe -Destination $exe
+        $p = Start-Process -FilePath $exe -ArgumentList '-NoProfile', '-Command', 'Start-Sleep 60' -WindowStyle Hidden -PassThru
+        try {
+            Start-Sleep -Milliseconds 500
+            Register-Evidence -Dossier $script:Dossier -Kind chemin -Data @{ chemin = $bin }
+            Register-Evidence -Dossier $script:Dossier -Kind processus -Data @{ pid = $p.Id; chemin = (Get-Process -Id $p.Id).Path }
+
+            $resultat = Remove-Evidence -Dossier $script:Dossier
+
+            @($resultat.Erreurs).Count | Should -Be 0
+            Test-Path -LiteralPath $script:Dossier | Should -BeFalse
+        }
+        finally {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+        }
+    }
+
     It 'ne touche pas à une source d''événements qui n''existe pas' {
         Register-Evidence -Dossier $script:Dossier -Kind source_evenement -Data @{ journal = 'Application'; source = 'EscapeGameSourceInexistante' }
         $resultat = Remove-Evidence -Dossier $script:Dossier
