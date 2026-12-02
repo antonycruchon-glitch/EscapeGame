@@ -1,0 +1,19 @@
+{
+  "id": "nouvelle-mission",
+  "titre": "Titre affiché dans le menu",
+  "histoire": "Texte d'introduction. {dossier} sera remplacé par le dossier de travail du jeu.",
+  "denouement": "Texte affiché à la fin de la partie.",
+  "preuves": [
+    { "type": "processus", "nom": "nom_du_processus" }
+  ],
+  "indices": [
+    {
+      "enonce": "Question posée au joueur.",
+      "reponse": "réponse attendue (ou une liste de réponses acceptées)",
+      "aides": [
+        "Première aide, légère.",
+        "Deuxième aide, plus précise."
+      ]
+    }
+  ]
+}

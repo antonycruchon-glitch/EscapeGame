@@ -1,0 +1,46 @@
+{
+  "id": "fichier-fantome",
+  "titre": "Le fichier fantôme",
+  "histoire": "Lundi, 8 h. Le fichier Budget_2027.xlsx a disparu du serveur de la société Dupont & Fils. Vous êtes l'administrateur d'astreinte : la machine est dans l'état où elle a été laissée. Reconstituez qui a fait quoi, et où le fichier est parti. Les traces sont réelles, cherchez-les avec PowerShell. Le dossier de l'enquête est {dossier}.",
+  "denouement": "Le fichier Budget_2027.xlsx a été copié par le compte m.durand, grâce à un outil déguisé sous le nom sys_helper, qui communiquait avec 127.66.6.6:4444 (une adresse simulée pour l'exercice). La note cachée portait le nom de code PHOENIX : l'opération était préméditée. Dossier transmis à la direction.",
+  "preuves": [
+    { "type": "processus", "nom": "sys_helper" },
+    { "type": "connexion", "processus": "sys_helper", "adresse": "127.66.6.6", "port": 4444 },
+    { "type": "evenement", "source": "NightSync", "id": 4001, "message": "NightSync : démarrage de sys_helper.exe pour le compte m.durand." },
+    { "type": "fichier_cache", "dossier": "m.durand", "nom": ".note.txt", "contenu": "PHOENIX" }
+  ],
+  "indices": [
+    {
+      "enonce": "Un processus au nom inhabituel tourne sur la machine. Quel est son nom ?",
+      "reponse": "sys_helper",
+      "aides": [
+        "Get-Process liste les processus. Cherchez un nom qui ne ressemble à aucun programme connu.",
+        "Get-Process | Select-Object Name, Id, Path : un programme légitime ne s'exécute pas depuis {dossier}."
+      ]
+    },
+    {
+      "enonce": "Le journal Application a enregistré le lancement de ce processus. Quel compte l'a lancé ?",
+      "reponse": "m.durand",
+      "aides": [
+        "Get-WinEvent lit les journaux d'événements. Celui à interroger s'appelle Application.",
+        "Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'NightSync' } | Format-List Message"
+      ]
+    },
+    {
+      "enonce": "Ce compte a laissé un fichier caché dans son dossier, sous {dossier}\\profils. Quel mot-clé contient-il ?",
+      "reponse": "PHOENIX",
+      "aides": [
+        "Un fichier caché n'apparaît pas avec un simple Get-ChildItem : regardez ses options (-Force ou -Hidden).",
+        "Get-ChildItem -Force {dossier}\\profils\\m.durand, puis Get-Content sur le fichier trouvé."
+      ]
+    },
+    {
+      "enonce": "Le processus de l'indice 1 a une connexion réseau ouverte. Quelle est son adresse et son port (format adresse:port) ?",
+      "reponse": [ "127.66.6.6:4444", "127.66.6.6 4444" ],
+      "aides": [
+        "Get-Process donne le numéro du processus (propriété Id), Get-NetTCPConnection donne le propriétaire de chaque connexion (propriété OwningProcess).",
+        "Get-NetTCPConnection | Where-Object OwningProcess -eq <Id du processus> : lisez l'adresse et le port."
+      ]
+    }
+  ]
+}

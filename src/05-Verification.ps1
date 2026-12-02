@@ -1,0 +1,90 @@
+﻿# Lot 5 - Vérification des réponses et aides
+# Responsable : Anthony
+# C'est ce lot qui crée et modifie l'état de la partie ; les lots 6 et 7 le lisent seulement.
+
+function New-GameState {
+    <#
+    .SYNOPSIS
+        Crée l'état d'une nouvelle partie.
+    .PARAMETER Mission
+        La mission chargée par Import-Mission.
+    .PARAMETER DureeMaxMinutes
+        Limite de temps de la partie, 30 par défaut.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]$Mission,
+        [int]$DureeMaxMinutes = 30
+    )
+
+    [pscustomobject]@{
+        Mission         = $Mission
+        IndiceCourant   = 0
+        IndicesValides  = 0
+        Aides           = 0
+        AidesIndice     = 0
+        Erreurs         = 0
+        Debut           = Get-Date
+        DureeMaxMinutes = $DureeMaxMinutes
+        Abandon         = $false
+    }
+}
+
+function Get-CurrentClue {
+    <#
+    .SYNOPSIS
+        Retourne l'indice en cours, ou $null si tous les indices sont validés.
+    .PARAMETER Etat
+        L'état de la partie.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]$Etat
+    )
+
+    throw 'Lot 5 : Get-CurrentClue est à implémenter.'
+}
+
+function Test-Answer {
+    <#
+    .SYNOPSIS
+        Compare la réponse du joueur à l'indice en cours et met l'état à jour.
+    .DESCRIPTION
+        Comparaison sans tenir compte de la casse, des espaces en début et en fin, ni des espaces
+        multiples ; "reponse" peut être un texte ou une liste de textes acceptés.
+        Bonne réponse : IndicesValides + 1, IndiceCourant + 1, AidesIndice remis à 0, retourne $true.
+        Mauvaise réponse : Erreurs + 1, retourne $false.
+        Réponse vide ou $null : retourne $false sans pénalité. Ne doit jamais planter.
+    .PARAMETER Etat
+        L'état de la partie.
+    .PARAMETER Reponse
+        Le texte saisi par le joueur.
+    .OUTPUTS
+        [bool]
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]$Etat,
+        [AllowNull()][AllowEmptyString()][string]$Reponse
+    )
+
+    throw 'Lot 5 : Test-Answer est à implémenter.'
+}
+
+function Get-Hint {
+    <#
+    .SYNOPSIS
+        Sert l'aide suivante de l'indice en cours.
+    .DESCRIPTION
+        Retourne le texte de l'aide numéro AidesIndice et ajoute 1 à Aides et à AidesIndice.
+        S'il n'y a plus d'aide, retourne $null sans pénalité.
+    .PARAMETER Etat
+        L'état de la partie.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]$Etat
+    )
+
+    throw 'Lot 5 : Get-Hint est à implémenter.'
+}
