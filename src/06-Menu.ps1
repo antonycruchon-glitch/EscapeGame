@@ -61,7 +61,7 @@ function Show-Story {
 function Show-Menu {
     <#
     .SYNOPSIS
-        Affiche l'énoncé de l'indice courant, le temps restant et le menu, puis lit le choix.
+        Affiche le numéro de salle (une salle = un indice du fichier JSON), l'énoncé, le temps restant et le menu, puis lit le choix.
     .DESCRIPTION
         Utilise Get-CurrentClue (lot 5) et Get-RemainingTime (lot 7).
         Retourne 'R' (répondre), 'A' (aide) ou 'Q' (quitter) ; redemande en cas de saisie invalide.
@@ -80,7 +80,7 @@ function Show-Menu {
     $total = @($Etat.Mission.indices).Count
 
     Write-Host ''
-    Write-Host ('Indice {0}/{1}' -f ($Etat.IndiceCourant + 1), $total) -ForegroundColor Cyan
+    Write-Host ('Salle {0}/{1}' -f ($Etat.IndiceCourant + 1), $total) -ForegroundColor Cyan
     if ($indice) {
         Write-Host $indice.enonce
     }

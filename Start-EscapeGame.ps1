@@ -5,7 +5,7 @@
 
 param(
     [string]$Mission,
-    [int]$DureeMaxMinutes = 30,
+    [int]$DureeMaxMinutes = 45,
     [string]$Dossier = (Join-Path $env:ProgramData 'EscapeGame'),
     [string]$CheminMissions = (Join-Path $PSScriptRoot 'missions')
 )
@@ -85,7 +85,7 @@ function Start-EscapeGame {
     [CmdletBinding()]
     param(
         [string]$Mission,
-        [int]$DureeMaxMinutes = 30,
+        [int]$DureeMaxMinutes = 45,
         [string]$Dossier = (Join-Path $env:ProgramData 'EscapeGame'),
         [string]$CheminMissions = (Join-Path $PSScriptRoot 'missions'),
         [switch]$PassThru
@@ -110,6 +110,7 @@ function Start-EscapeGame {
         }
 
         $missionChargee = Import-Mission -Chemin $CheminMissions -Id $id -Dossier $Dossier
+        Set-ClueOrder -Mission $missionChargee
         $etat = New-GameState -Mission $missionChargee -DureeMaxMinutes $DureeMaxMinutes
 
         Show-Message -Texte 'Préparation de la machine...' -Type Info
@@ -140,7 +141,7 @@ function Start-EscapeGame {
                     Show-Message -Texte "Aide : $aide" -Type Info
                 }
                 else {
-                    Show-Message -Texte 'Il n''y a plus d''aide pour cet indice.' -Type Info
+                    Show-Message -Texte 'Il n''y a plus d''aide pour cette salle.' -Type Info
                 }
             }
             else {

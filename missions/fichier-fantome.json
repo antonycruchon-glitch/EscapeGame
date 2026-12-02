@@ -3,11 +3,30 @@
   "titre": "Le fichier fantôme",
   "histoire": "Lundi, 8 h. Le fichier Budget_2027.xlsx a disparu du serveur de la société Dupont & Fils. Vous êtes l'administrateur d'astreinte : la machine est dans l'état où elle a été laissée. Reconstituez qui a fait quoi, et où le fichier est parti. Les traces sont réelles, cherchez-les avec PowerShell. Le dossier de l'enquête est {dossier}.",
   "denouement": "Le fichier Budget_2027.xlsx a été copié par le compte m.durand, grâce à un outil déguisé sous le nom sys_helper, qui communiquait avec 127.66.6.6:4444 (une adresse simulée pour l'exercice). La note cachée portait le nom de code PHOENIX : l'opération était préméditée. Dossier transmis à la direction.",
+  "ordreAleatoire": true,
   "preuves": [
-    { "type": "processus", "nom": "sys_helper" },
-    { "type": "connexion", "processus": "sys_helper", "adresse": "127.66.6.6", "port": 4444 },
-    { "type": "evenement", "source": "NightSync", "id": 4001, "message": "NightSync : démarrage de sys_helper.exe pour le compte m.durand." },
-    { "type": "fichier_cache", "dossier": "m.durand", "nom": ".note.txt", "contenu": "PHOENIX" }
+    {
+      "type": "processus",
+      "nom": "sys_helper"
+    },
+    {
+      "type": "connexion",
+      "processus": "sys_helper",
+      "adresse": "127.66.6.6",
+      "port": 4444
+    },
+    {
+      "type": "evenement",
+      "source": "NightSync",
+      "id": 4001,
+      "message": "NightSync : démarrage de sys_helper.exe pour le compte m.durand."
+    },
+    {
+      "type": "fichier_cache",
+      "dossier": "m.durand",
+      "nom": ".note.txt",
+      "contenu": "PHOENIX"
+    }
   ],
   "indices": [
     {
@@ -19,7 +38,7 @@
       ]
     },
     {
-      "enonce": "Le journal Application a enregistré le lancement de ce processus. Quel compte l'a lancé ?",
+      "enonce": "Le journal Application contient un événement qui annonce le démarrage d'un outil pour un compte. Quel compte est cité ?",
       "reponse": "m.durand",
       "aides": [
         "Get-WinEvent lit les journaux d'événements. Celui à interroger s'appelle Application.",
@@ -27,19 +46,81 @@
       ]
     },
     {
-      "enonce": "Ce compte a laissé un fichier caché dans son dossier, sous {dossier}\\profils. Quel mot-clé contient-il ?",
+      "enonce": "Un fichier caché se trouve sous {dossier}\\profils. Quel mot-clé contient-il ?",
       "reponse": "PHOENIX",
       "aides": [
         "Un fichier caché n'apparaît pas avec un simple Get-ChildItem : regardez ses options (-Force ou -Hidden).",
-        "Get-ChildItem -Force {dossier}\\profils\\m.durand, puis Get-Content sur le fichier trouvé."
+        "Get-ChildItem -Recurse -Force {dossier}\\profils, puis Get-Content sur le fichier trouvé."
       ]
     },
     {
-      "enonce": "Le processus de l'indice 1 a une connexion réseau ouverte. Quelle est son adresse et son port (format adresse:port) ?",
-      "reponse": [ "127.66.6.6:4444", "127.66.6.6 4444" ],
+      "enonce": "Une connexion réseau inhabituelle est ouverte vers une adresse commençant par 127.66. Quelle est cette adresse et son port (format adresse:port) ?",
+      "reponse": [
+        "127.66.6.6:4444",
+        "127.66.6.6 4444"
+      ],
       "aides": [
-        "Get-Process donne le numéro du processus (propriété Id), Get-NetTCPConnection donne le propriétaire de chaque connexion (propriété OwningProcess).",
-        "Get-NetTCPConnection | Where-Object OwningProcess -eq <Id du processus> : lisez l'adresse et le port."
+        "Get-NetTCPConnection liste les connexions ; les colonnes RemoteAddress et RemotePort donnent l'adresse et le port de l'autre extrémité.",
+        "Get-NetTCPConnection | Where-Object RemoteAddress -like '127.66.*' : lisez l'adresse et le port."
+      ]
+    },
+    {
+      "enonce": "Quelle cmdlet PowerShell permet de lister les processus en cours ?",
+      "reponse": [
+        "Get-Process",
+        "gps",
+        "ps"
+      ],
+      "aides": [
+        "Son nom commence par le verbe Get-, suivi du mot anglais « process ».",
+        "Get-Command *process* liste les cmdlets qui parlent de processus."
+      ]
+    },
+    {
+      "enonce": "Quelle cmdlet PowerShell permet de lister les connexions réseau TCP ?",
+      "reponse": "Get-NetTCPConnection",
+      "aides": [
+        "Son nom commence par Get-Net et se termine par Connection.",
+        "Get-Command *TCP* liste les cmdlets qui contiennent TCP."
+      ]
+    },
+    {
+      "enonce": "Quel est l'identifiant (Id) de l'événement du journal Application qui annonce le démarrage d'un outil pour un compte ?",
+      "reponse": "4001",
+      "aides": [
+        "Get-WinEvent lit les journaux d'événements ; l'Id est une propriété de chaque événement.",
+        "Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'NightSync' } | Select-Object Id, Message"
+      ]
+    },
+    {
+      "enonce": "Dans quel dossier (le dernier dossier du chemin) se trouve le programme du processus au nom inhabituel ?",
+      "reponse": [
+        "bin",
+        "{dossier}\\bin",
+        "{dossier}\\bin\\"
+      ],
+      "aides": [
+        "Get-Process | Select-Object Name, Path affiche le chemin du programme de chaque processus.",
+        "Repérez la ligne dont le chemin est sous {dossier} et lisez le dernier dossier avant le nom du fichier."
+      ]
+    },
+    {
+      "enonce": "Sous {dossier}\\profils, un fichier caché porte un nom qui commence par un point. Quel est son nom ?",
+      "reponse": ".note.txt",
+      "aides": [
+        "Get-ChildItem -Recurse -Force {dossier}\\profils affiche aussi les fichiers cachés.",
+        "Le nom est dans la colonne Name, extension comprise."
+      ]
+    },
+    {
+      "enonce": "Quel paramètre de Get-ChildItem permet d'afficher aussi les fichiers cachés ?",
+      "reponse": [
+        "-Force",
+        "Force"
+      ],
+      "aides": [
+        "Get-Help Get-ChildItem -Parameter * liste tous ses paramètres.",
+        "Il fait 5 lettres et commence par F."
       ]
     }
   ]

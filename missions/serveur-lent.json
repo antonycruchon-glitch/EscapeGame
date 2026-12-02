@@ -1,0 +1,104 @@
+{
+  "id": "serveur-lent",
+  "titre": "Le serveur qui ralentit",
+  "histoire": "Mardi, 7 h 30. Le serveur de la société Martin & Fils ralentit sans raison apparente depuis plusieurs jours. Vous êtes l'administrateur d'astreinte : la machine est dans l'état où elle a été laissée. Trouvez ce qui consomme le réseau, qui l'a lancé et pourquoi. Les traces sont réelles, cherchez-les avec PowerShell. Le dossier de l'enquête est {dossier}.",
+  "denouement": "Le ralentissement venait d'un outil déguisé en service de sauvegarde, backup_svc, lancé par le compte s.martin. Il envoyait des données vers 127.66.7.7:5555 (une adresse simulée pour l'exercice). La note cachée portait le nom de code ZEPHYR : ce n'était pas une vraie sauvegarde. Dossier transmis à la direction.",
+  "ordreAleatoire": true,
+  "preuves": [
+    {
+      "type": "processus",
+      "nom": "backup_svc"
+    },
+    {
+      "type": "connexion",
+      "processus": "backup_svc",
+      "adresse": "127.66.7.7",
+      "port": 5555
+    },
+    {
+      "type": "evenement",
+      "source": "BackupSync",
+      "id": 5002,
+      "message": "BackupSync : lancement de backup_svc.exe par le compte s.martin."
+    },
+    {
+      "type": "fichier_cache",
+      "dossier": "s.martin",
+      "nom": ".todo.txt",
+      "contenu": "ZEPHYR"
+    }
+  ],
+  "indices": [
+    {
+      "enonce": "Un processus au nom inhabituel, qui évoque une sauvegarde, tourne sur la machine. Quel est son nom ?",
+      "reponse": "backup_svc",
+      "aides": [
+        "Get-Process liste les processus. Cherchez un nom qui ressemble à un outil de sauvegarde sans être un programme connu.",
+        "Get-Process | Select-Object Name, Id, Path : un programme légitime ne s'exécute pas depuis {dossier}."
+      ]
+    },
+    {
+      "enonce": "Le journal Application contient un événement qui annonce le lancement d'un outil par un compte. Quel compte est cité ?",
+      "reponse": "s.martin",
+      "aides": [
+        "Get-WinEvent lit les journaux d'événements. Celui à interroger s'appelle Application.",
+        "Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'BackupSync' } | Format-List Message"
+      ]
+    },
+    {
+      "enonce": "Quel est l'identifiant (Id) de l'événement du journal Application qui annonce le lancement d'un outil ?",
+      "reponse": "5002",
+      "aides": [
+        "Get-WinEvent lit les journaux d'événements ; l'Id est une propriété de chaque événement.",
+        "Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'BackupSync' } | Select-Object Id, Message"
+      ]
+    },
+    {
+      "enonce": "Une connexion réseau inhabituelle est ouverte vers une adresse commençant par 127.66. Quelle est cette adresse et son port (format adresse:port) ?",
+      "reponse": [
+        "127.66.7.7:5555",
+        "127.66.7.7 5555"
+      ],
+      "aides": [
+        "Get-NetTCPConnection liste les connexions ; les colonnes RemoteAddress et RemotePort donnent l'adresse et le port de l'autre extrémité.",
+        "Get-NetTCPConnection | Where-Object RemoteAddress -like '127.66.*' : lisez l'adresse et le port."
+      ]
+    },
+    {
+      "enonce": "Quel est l'état (State) de la connexion réseau inhabituelle ouverte vers une adresse commençant par 127.66 ?",
+      "reponse": "Established",
+      "aides": [
+        "Get-NetTCPConnection | Where-Object RemoteAddress -like '127.66.*' affiche la connexion.",
+        "L'état est dans la colonne State ; le mot est en anglais et signifie « établie »."
+      ]
+    },
+    {
+      "enonce": "Un fichier caché se trouve sous {dossier}\\profils. Quel mot-clé contient-il ?",
+      "reponse": "ZEPHYR",
+      "aides": [
+        "Un fichier caché n'apparaît pas avec un simple Get-ChildItem : regardez ses options.",
+        "Get-ChildItem -Recurse -Force {dossier}\\profils, puis Get-Content sur le fichier trouvé."
+      ]
+    },
+    {
+      "enonce": "Sous {dossier}\\profils, un fichier caché porte un nom qui commence par un point. Quel est son nom ?",
+      "reponse": ".todo.txt",
+      "aides": [
+        "Get-ChildItem -Recurse -Force {dossier}\\profils affiche aussi les fichiers cachés.",
+        "Le nom est dans la colonne Name, extension comprise."
+      ]
+    },
+    {
+      "enonce": "Quelle cmdlet PowerShell permet d'arrêter un processus ?",
+      "reponse": [
+        "Stop-Process",
+        "kill",
+        "spps"
+      ],
+      "aides": [
+        "Son nom commence par le verbe Stop-, suivi du mot anglais « process ».",
+        "Get-Command *process* liste les cmdlets qui parlent de processus."
+      ]
+    }
+  ]
+}

@@ -14,6 +14,10 @@ BeforeAll {
 }
 
 Describe 'Lot 5 - New-GameState' {
+    It 'prend 45 minutes par défaut' {
+        (New-GameState -Mission $script:Mission).DureeMaxMinutes | Should -Be 45
+    }
+
     It 'crée un état avec les compteurs à zéro et la durée demandée' {
         $etat = New-GameState -Mission $script:Mission -DureeMaxMinutes 20
         $etat.IndiceCourant | Should -Be 0
@@ -22,6 +26,54 @@ Describe 'Lot 5 - New-GameState' {
         $etat.Erreurs | Should -Be 0
         $etat.DureeMaxMinutes | Should -Be 20
         $etat.Abandon | Should -BeFalse
+    }
+}
+
+Describe 'Lot 5 - Set-ClueOrder' {
+    BeforeEach {
+        $script:Dix = 1..10 | ForEach-Object { [pscustomobject]@{ enonce = "Q$_"; reponse = "r$_"; aides = @('a', 'b') } }
+    }
+
+    It 'garde l''ordre du fichier quand ordreAleatoire est absent' {
+        $mission = [pscustomobject]@{ indices = $script:Dix }
+        Set-ClueOrder -Mission $mission
+        ($mission.indices | ForEach-Object enonce) -join ',' | Should -Be ((1..10 | ForEach-Object { "Q$_" }) -join ',')
+    }
+
+    It 'garde l''ordre du fichier quand ordreAleatoire vaut false' {
+        $mission = [pscustomobject]@{ ordreAleatoire = $false; indices = $script:Dix }
+        Set-ClueOrder -Mission $mission
+        ($mission.indices | ForEach-Object enonce) -join ',' | Should -Be ((1..10 | ForEach-Object { "Q$_" }) -join ',')
+    }
+
+    It 'garde tous les indices, sans doublon, quand ordreAleatoire vaut true' {
+        $mission = [pscustomobject]@{ ordreAleatoire = $true; indices = $script:Dix }
+        Set-ClueOrder -Mission $mission
+        @($mission.indices).Count | Should -Be 10
+        (($mission.indices | ForEach-Object enonce | Sort-Object) -join ',') | Should -Be ((1..10 | ForEach-Object { "Q$_" } | Sort-Object) -join ',')
+    }
+
+    It 'change l''ordre d''une partie à l''autre' {
+        $ordres = 1..15 | ForEach-Object {
+            $mission = [pscustomobject]@{ ordreAleatoire = $true; indices = $script:Dix }
+            Set-ClueOrder -Mission $mission
+            ($mission.indices | ForEach-Object enonce) -join ','
+        }
+        @($ordres | Select-Object -Unique).Count | Should -BeGreaterThan 1
+    }
+
+    It 'fonctionne avec un seul indice' {
+        $mission = [pscustomobject]@{ ordreAleatoire = $true; indices = @($script:Dix[0]) }
+        { Set-ClueOrder -Mission $mission } | Should -Not -Throw
+        @($mission.indices).Count | Should -Be 1
+    }
+
+    It 'l''état de partie suit l''ordre mélangé' {
+        $mission = [pscustomobject]@{ ordreAleatoire = $true; indices = $script:Dix }
+        Set-ClueOrder -Mission $mission
+        $premier = $mission.indices[0]
+        $etat = New-GameState -Mission $mission
+        (Get-CurrentClue -Etat $etat).enonce | Should -Be $premier.enonce
     }
 }
 

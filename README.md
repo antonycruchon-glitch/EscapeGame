@@ -4,7 +4,7 @@ Jeu d'enquête en console : le joueur résout des indices avec de vraies cmdlets
 machine où le script a posé de fausses preuves (processus, journal d'événements, fichier caché,
 connexion réseau). À la fin, tout est nettoyé.
 
-> V1 : une mission livrée (« Le fichier fantôme »), d'autres s'ajoutent sans toucher au code (voir plus bas).
+> V1 : deux missions livrées (« Le fichier fantôme » et « Le serveur qui ralentit »), d'autres s'ajoutent sans toucher au code (voir plus bas).
 
 ## Prérequis
 
@@ -28,7 +28,7 @@ Sans paramètre, le jeu propose la liste des missions. Paramètres facultatifs :
 | Paramètre | Rôle | Par défaut |
 | --- | --- | --- |
 | `-Mission` | Id d'une mission, pour la lancer sans passer par le menu | menu de choix |
-| `-DureeMaxMinutes` | Limite de temps de la partie | 30 |
+| `-DureeMaxMinutes` | Limite de temps de la partie | 45 |
 | `-Dossier` | Dossier de travail (preuves et registre), supprimé à la fin | `C:\ProgramData\EscapeGame` |
 | `-CheminMissions` | Dossier des missions | `missions\` à côté du script |
 
@@ -38,7 +38,7 @@ Déroulement : le script vérifie les prérequis, pose les preuves, affiche l'hi
 (`R`), demande une aide (`A`) ou abandonne (`Q`). À la fin (réussite, échec, abandon, erreur ou Ctrl+C),
 les preuves sont supprimées et la machine revient à son état initial.
 
-**Score** = 100 − 10 par aide − 5 par erreur − 1 par minute entière au-delà de 10, jamais sous 0.
+**Score** = 100 − 10 par aide − 5 par erreur − 1 par minute entière au-delà de 20, jamais sous 0.
 **Verdict** : `Resolu` si tous les indices sont validés dans le temps imparti, sinon `Echec` (abandon compris).
 
 ## Ajouter une mission
@@ -58,9 +58,11 @@ Une mission est un fichier JSON du dossier `missions/`. Aucun code du moteur ne 
    | `evenement` | `source`, `id`, `message` |
    | `fichier_cache` | `dossier`, `nom`, `contenu` |
 
-4. Pour chaque indice : `enonce`, `reponse` (un texte, ou une liste de textes acceptés) et `aides`
+4. Facultatif : `"ordreAleatoire": true` mélange les salles à chaque partie (les énoncés doivent alors être
+   indépendants : aucun ne doit renvoyer à une autre salle). Absent ou `false`, l'ordre du fichier est gardé.
+5. Pour chaque indice (affiché comme une « salle » à l'écran) : `enonce`, `reponse` (un texte, ou une liste de textes acceptés) et `aides`
    (2 aides progressives).
-5. Relancer le jeu : la mission apparaît dans le menu de choix.
+6. Relancer le jeu : la mission apparaît dans le menu de choix.
 
 Un nouveau **type** de preuve demande du code : une fonction de plus dans `src/02-SystemEvidence.ps1`
 ou `src/03-TraceEvidence.ps1`, qui s'inscrit au registre avec `Register-Evidence` pour que le
@@ -78,7 +80,8 @@ VM, en administrateur ; les lots 1, 5, 6 et 7 n'ont pas besoin de droits particu
 ### Tests manuels
 
 Ce que Pester ne peut pas vérifier (affichage, interruption, usage réel). Compléter la dernière colonne
-lors de la recette.
+lors de la recette. Les commandes des lignes 4 à 7 sont données pour « Le fichier fantôme » ; pour « Le serveur qui
+ralentit », remplacer `sys_helper` par `backup_svc`, `NightSync` par `BackupSync` et `m.durand` par `s.martin`.
 
 | # | Action | Résultat attendu | Résultat obtenu |
 | --- | --- | --- | --- |

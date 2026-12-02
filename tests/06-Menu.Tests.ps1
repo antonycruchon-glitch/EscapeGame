@@ -103,11 +103,11 @@ Describe 'Lot 6 - Show-Menu' {
         Should -Invoke Read-Host -Times 4 -Exactly
     }
 
-    It 'affiche l''énoncé, le numéro d''indice et le temps restant' {
+    It 'affiche l''énoncé, le numéro de salle et le temps restant' {
         Set-Saisies 'Q'
         Show-Menu -Etat $script:Etat | Out-Null
         Should -Invoke Write-Host -ParameterFilter { "$Object" -eq 'Question test' }
-        Should -Invoke Write-Host -ParameterFilter { "$Object" -like 'Indice 2/3*' }
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -like 'Salle 2/3*' }
         Should -Invoke Write-Host -ParameterFilter { "$Object" -like '*12 min 34 s*' }
     }
 

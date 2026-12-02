@@ -2,7 +2,7 @@
 # Responsable : Anthony
 # Ce lot lit l'état de la partie, il ne le modifie pas.
 #   Score   = 100 - 10 x Aides - 5 x Erreurs - pénalité de temps, jamais sous 0
-#   Pénalité = minutes entières écoulées au-delà de 10, ou 0
+#   Pénalité = minutes entières écoulées au-delà de 20, ou 0
 #   Verdict = 'Resolu' si IndicesValides = nombre d'indices ET temps écoulé <= DureeMaxMinutes,
 #             sinon 'Echec' (abandon compris)
 
@@ -39,7 +39,7 @@ function Get-Score {
     )
 
     $minutes = [int][math]::Floor(((Get-Date) - $Etat.Debut).TotalMinutes)
-    $penaliteTemps = [math]::Max(0, $minutes - 10)
+    $penaliteTemps = [math]::Max(0, $minutes - 20)
     $score = 100 - (10 * $Etat.Aides) - (5 * $Etat.Erreurs) - $penaliteTemps
     [int][math]::Max(0, [math]::Min(100, $score))
 }
@@ -88,7 +88,7 @@ function Show-EndScreen {
     Write-Host ''
     Write-Host ('=== {0} ===' -f $titre) -ForegroundColor $couleur
     Write-Host ('Score : {0}/100' -f $score) -ForegroundColor $couleur
-    Write-Host ('Indices résolus : {0}/{1}   Aides : {2}   Erreurs : {3}   Temps : {4} min {5:00} s' -f $Etat.IndicesValides, $total, $Etat.Aides, $Etat.Erreurs, [int][math]::Floor($ecoule.TotalMinutes), $ecoule.Seconds)
+    Write-Host ('Salles résolues : {0}/{1}   Aides : {2}   Erreurs : {3}   Temps : {4} min {5:00} s' -f $Etat.IndicesValides, $total, $Etat.Aides, $Etat.Erreurs, [int][math]::Floor($ecoule.TotalMinutes), $ecoule.Seconds)
     Write-Host ''
     Write-Host $Etat.Mission.denouement
     Write-Host ''

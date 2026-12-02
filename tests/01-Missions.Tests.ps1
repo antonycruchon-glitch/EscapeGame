@@ -1,6 +1,13 @@
 ﻿# Tests du lot 1 - Missions et données (Pester 5)
 # Lancer :  Invoke-Pester .\tests\01-Missions.Tests.ps1
 
+BeforeDiscovery {
+    # Une série de tests par mission livrée dans missions\ (hors fichiers commençant par _).
+    $MissionsLivrees = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '..\missions') -Filter '*.json' |
+        Where-Object { $_.Name -notlike '_*' } |
+        ForEach-Object { @{ Id = $_.BaseName } })
+}
+
 BeforeAll {
     . (Join-Path $PSScriptRoot '..\src\01-Missions.ps1')
 
@@ -42,11 +49,80 @@ Describe 'Lot 1 - fichier de la mission V1' {
         }
     }
 
-    It 'contient 4 indices, chacun avec 2 aides' {
-        @($script:Mission.indices).Count | Should -Be 4
+    It 'contient 10 indices, chacun avec 2 aides' {
+        @($script:Mission.indices).Count | Should -Be 10
         foreach ($indice in $script:Mission.indices) {
             @($indice.aides).Count | Should -Be 2
         }
+    }
+}
+
+Describe 'Lot 1 - mission V1 en ordre aléatoire' {
+    BeforeAll {
+        $script:Mission = Get-Content (Join-Path $PSScriptRoot '..\missions\fichier-fantome.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    }
+
+    It 'demande l''ordre aléatoire' {
+        $script:Mission.ordreAleatoire | Should -BeTrue
+    }
+
+    It 'a des énoncés indépendants : aucun ne renvoie à une autre salle ou à une réponse précédente' {
+        foreach ($indice in $script:Mission.indices) {
+            $indice.enonce | Should -Not -Match '(?i)salle \d|indice \d|ce processus|ce compte|précédent'
+        }
+    }
+
+    It 'a des réponses attendues non vides' {
+        foreach ($indice in $script:Mission.indices) {
+            @($indice.reponse).Count | Should -BeGreaterThan 0
+            foreach ($r in @($indice.reponse)) { "$r".Trim() | Should -Not -BeNullOrEmpty }
+        }
+    }
+}
+
+Describe 'Lot 1 - mission livrée <Id>' -ForEach $MissionsLivrees {
+    BeforeAll {
+        $script:Dir = Join-Path $PSScriptRoot '..\missions'
+        $script:M = Import-Mission -Chemin $script:Dir -Id $Id -Dossier 'C:\Jeu'
+    }
+
+    It 'se charge avec Import-Mission et son id est celui du fichier' {
+        $script:M.id | Should -Be $Id
+    }
+
+    It 'a au moins un indice, chacun avec un énoncé, une réponse et 2 aides' {
+        @($script:M.indices).Count | Should -BeGreaterThan 0
+        foreach ($indice in $script:M.indices) {
+            "$($indice.enonce)".Trim() | Should -Not -BeNullOrEmpty
+            @($indice.reponse).Count | Should -BeGreaterThan 0
+            @($indice.aides).Count | Should -Be 2
+        }
+    }
+
+    It 'n''utilise que des types de preuve connus' {
+        foreach ($preuve in $script:M.preuves) {
+            'processus', 'connexion', 'evenement', 'fichier_cache' | Should -Contain $preuve.type
+        }
+    }
+
+    It 'a des connexions qui visent un processus de la mission, en boucle locale' {
+        $noms = @($script:M.preuves | Where-Object { $_.type -eq 'processus' } | ForEach-Object nom)
+        foreach ($c in @($script:M.preuves | Where-Object { $_.type -eq 'connexion' })) {
+            $noms | Should -Contain $c.processus
+            $c.adresse | Should -BeLike '127.*'
+        }
+    }
+
+    It 'a des énoncés indépendants quand l''ordre est aléatoire' {
+        if ($script:M.PSObject.Properties.Name -contains 'ordreAleatoire' -and $script:M.ordreAleatoire) {
+            foreach ($indice in $script:M.indices) {
+                $indice.enonce | Should -Not -Match '(?i)salle \d|indice \d|ce processus|ce compte|précédent'
+            }
+        }
+    }
+
+    It 'apparaît dans Get-MissionList' {
+        (@(Get-MissionList -Chemin $script:Dir) | ForEach-Object Id) | Should -Contain $Id
     }
 }
 
@@ -120,11 +196,11 @@ Describe 'Lot 1 - Import-Mission' {
         $script:Dossier = Join-Path $TestDrive ([guid]::NewGuid().ToString())
     }
 
-    It 'charge la mission V1 : 4 preuves, 4 indices' {
+    It 'charge la mission V1 : 4 preuves, 10 indices' {
         $mission = Import-Mission -Chemin $script:Missions -Id 'fichier-fantome' -Dossier 'C:\Jeu'
         $mission.id | Should -Be 'fichier-fantome'
         @($mission.preuves).Count | Should -Be 4
-        @($mission.indices).Count | Should -Be 4
+        @($mission.indices).Count | Should -Be 10
     }
 
     It 'garde les accents' {

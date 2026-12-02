@@ -21,7 +21,7 @@ BeforeAll {
 }
 
 Describe 'Lot 7 - Get-Score' {
-    It 'donne 100 sans aide, sans erreur, en moins de 10 minutes' {
+    It 'donne 100 sans aide, sans erreur, en moins de 20 minutes' {
         Get-Score -Etat (New-TestState -MinutesEcoulees 2) | Should -Be 100
     }
 
@@ -29,12 +29,12 @@ Describe 'Lot 7 - Get-Score' {
         Get-Score -Etat (New-TestState -Aides 2 -Erreurs 3) | Should -Be 65
     }
 
-    It 'ne pénalise pas le temps jusqu''à 10 minutes' {
-        Get-Score -Etat (New-TestState -MinutesEcoulees 10) | Should -Be 100
+    It 'ne pénalise pas le temps jusqu''à 20 minutes' {
+        Get-Score -Etat (New-TestState -MinutesEcoulees 20) | Should -Be 100
     }
 
-    It 'retire 1 point par minute entière au-delà de 10' {
-        Get-Score -Etat (New-TestState -MinutesEcoulees 15) | Should -Be 95
+    It 'retire 1 point par minute entière au-delà de 20' {
+        Get-Score -Etat (New-TestState -MinutesEcoulees 25) | Should -Be 95
     }
 
     It 'ne descend jamais sous 0' {

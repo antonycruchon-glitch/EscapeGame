@@ -3,8 +3,12 @@
   "titre": "Titre affiché dans le menu",
   "histoire": "Texte d'introduction. {dossier} sera remplacé par le dossier de travail du jeu.",
   "denouement": "Texte affiché à la fin de la partie.",
+  "ordreAleatoire": false,
   "preuves": [
-    { "type": "processus", "nom": "nom_du_processus" }
+    {
+      "type": "processus",
+      "nom": "nom_du_processus"
+    }
   ],
   "indices": [
     {

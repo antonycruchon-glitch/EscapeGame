@@ -9,12 +9,12 @@ function New-GameState {
     .PARAMETER Mission
         La mission chargée par Import-Mission.
     .PARAMETER DureeMaxMinutes
-        Limite de temps de la partie, 30 par défaut.
+        Limite de temps de la partie, 45 par défaut.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]$Mission,
-        [int]$DureeMaxMinutes = 30
+        [int]$DureeMaxMinutes = 45
     )
 
     [pscustomobject]@{
@@ -27,6 +27,28 @@ function New-GameState {
         Debut           = Get-Date
         DureeMaxMinutes = $DureeMaxMinutes
         Abandon         = $false
+    }
+}
+
+function Set-ClueOrder {
+    <#
+    .SYNOPSIS
+        Mélange les indices d'une mission si elle le demande.
+    .DESCRIPTION
+        Si la mission contient "ordreAleatoire": true, les indices sont remis dans un ordre aléatoire
+        (nouveau tirage à chaque partie). Sinon l'ordre du fichier JSON est conservé. Les énoncés d'une
+        mission mélangée doivent donc être indépendants les uns des autres.
+    .PARAMETER Mission
+        La mission chargée par Import-Mission ; modifiée sur place.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]$Mission
+    )
+
+    $champs = @($Mission.PSObject.Properties.Name)
+    if (($champs -contains 'ordreAleatoire') -and ($Mission.ordreAleatoire -eq $true)) {
+        $Mission.indices = @($Mission.indices | Sort-Object { Get-Random })
     }
 }
 
