@@ -66,6 +66,52 @@ function Get-Verdict {
     'Echec'
 }
 
+function Get-Rank {
+    <#
+    .SYNOPSIS
+        Retourne le titre gagné selon le score et le verdict.
+    .PARAMETER Score
+        Score de 0 à 100.
+    .PARAMETER Resolu
+        $true si la mission est résolue ; sinon le titre reste « Enquêteur en herbe ».
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][int]$Score,
+        [bool]$Resolu = $true
+    )
+
+    if (-not $Resolu) { return 'Enquêteur en herbe' }
+    if ($Score -ge 100) { return 'Légende du SI' }
+    if ($Score -ge 90) { return 'Architecte' }
+    if ($Score -ge 75) { return 'Administrateur' }
+    if ($Score -ge 50) { return 'Technicien' }
+    'Stagiaire'
+}
+
+function Get-Badge {
+    <#
+    .SYNOPSIS
+        Retourne la liste des succès débloqués (vide si la mission n'est pas résolue).
+    .DESCRIPTION
+        Sans aide, Sans faute, Éclair (résolue en moins du quart du temps), Score parfait (100/100).
+    .PARAMETER Etat
+        L'état de la partie.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]$Etat
+    )
+
+    if ((Get-Verdict -Etat $Etat) -ne 'Resolu') {
+        return
+    }
+    if ($Etat.Aides -eq 0) { 'Sans aide' }
+    if ($Etat.Erreurs -eq 0) { 'Sans faute' }
+    if (((Get-Date) - $Etat.Debut) -le [timespan]::FromMinutes($Etat.DureeMaxMinutes / 4)) { 'Éclair' }
+    if ((Get-Score -Etat $Etat) -ge 100) { 'Score parfait' }
+}
+
 function Show-EndScreen {
     <#
     .SYNOPSIS
@@ -88,6 +134,11 @@ function Show-EndScreen {
     Write-Host ''
     Write-Host ('=== {0} ===' -f $titre) -ForegroundColor $couleur
     Write-Host ('Score : {0}/100' -f $score) -ForegroundColor $couleur
+    Write-Host ('Titre : {0}' -f (Get-Rank -Score $score -Resolu ($verdict -eq 'Resolu'))) -ForegroundColor $couleur
+    $badges = @(Get-Badge -Etat $Etat)
+    if ($badges.Count -gt 0) {
+        Write-Host ('Succès : {0}' -f ($badges -join ' | ')) -ForegroundColor Yellow
+    }
     Write-Host ('Salles résolues : {0}/{1}   Aides : {2}   Erreurs : {3}   Temps : {4} min {5:00} s' -f $Etat.IndicesValides, $total, $Etat.Aides, $Etat.Erreurs, [int][math]::Floor($ecoule.TotalMinutes), $ecoule.Seconds)
     Write-Host ''
     Write-Host $Etat.Mission.denouement

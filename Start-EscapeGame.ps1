@@ -9,7 +9,8 @@ param(
     [string]$Dossier = (Join-Path $env:ProgramData 'EscapeGame'),
     [string]$CheminMissions = (Join-Path $PSScriptRoot 'missions'),
     [string]$Joueur,
-    [string]$FichierScores = (Join-Path $PSScriptRoot 'scores.json')
+    [string]$FichierScores = (Join-Path $PSScriptRoot 'scores.json'),
+    [switch]$SansEffets
 )
 
 # Charge les fichiers des lots (un fichier par lot). Une boucle foreach, pas ForEach-Object :
@@ -102,7 +103,7 @@ function Invoke-GameRound {
             throw 'Les preuves de la mission n''ont pas pu être mises en place.'
         }
 
-        Show-Story -Mission $missionChargee
+        Show-Story -Mission $missionChargee -Effets:(Test-EffectsEnabled)
         # Le chronomètre démarre une fois la machine prête et l'histoire affichée.
         $etat.Debut = Get-Date
 
@@ -128,13 +129,16 @@ function Invoke-GameRound {
             }
             elseif (Test-Answer -Etat $etat -Reponse $choix.Reponse) {
                 Show-Message -Texte 'Bonne réponse !' -Type Succes
+                Invoke-GameSound -Type Succes
             }
             else {
                 Show-Message -Texte 'Ce n''est pas la bonne réponse.' -Type Erreur
+                Invoke-GameSound -Type Erreur
             }
         }
 
         Show-EndScreen -Etat $etat
+        Invoke-GameSound -Type $(if ((Get-Verdict -Etat $etat) -eq 'Resolu') { 'Victoire' } else { 'Defaite' })
         if ($Joueur -and $FichierScores) {
             Save-GameScore -Etat $etat -Joueur $Joueur -Fichier $FichierScores
         }
@@ -179,6 +183,8 @@ function Start-EscapeGame {
     .PARAMETER FichierScores
         Fichier des scores (scores.json à côté du script par défaut). Un fichier partagé sur le réseau
         donne un classement collectif entre plusieurs machines.
+    .PARAMETER SansEffets
+        Désactive la machine à écrire, les sons et les pauses d'animation (utile en cas de problème d'affichage).
     .PARAMETER PassThru
         Retourne l'état final de chaque partie jouée (utile pour les tests ; rien n'est retourné sinon).
     #>
@@ -190,45 +196,57 @@ function Start-EscapeGame {
         [string]$CheminMissions = (Join-Path $PSScriptRoot 'missions'),
         [string]$Joueur,
         [string]$FichierScores = (Join-Path $PSScriptRoot 'scores.json'),
+        [switch]$SansEffets,
         [switch]$PassThru
     )
 
     # Rien n'est posé tant que les prérequis ne sont pas remplis : pas de nettoyage à faire en cas d'échec ici.
     Test-GamePrerequisite
 
-    if ($Joueur) {
-        $Joueur = ConvertTo-PlayerName -Nom $Joueur
+    $effetsAvant = $env:ESCAPEGAME_SANS_EFFETS
+    if ($SansEffets) {
+        $env:ESCAPEGAME_SANS_EFFETS = '1'
     }
-    if (-not $Joueur) {
-        $Joueur = Read-PlayerName
-    }
+    try {
+        Show-Banner
 
-    if ($Mission) {
-        $etat = Invoke-GameRound -Id $Mission -DureeMaxMinutes $DureeMaxMinutes -Dossier $Dossier -CheminMissions $CheminMissions -Joueur $Joueur -FichierScores $FichierScores
-        if ($PassThru) { $etat }
-        return
-    }
-
-    while ($true) {
-        $liste = @(Get-MissionList -Chemin $CheminMissions)
-        if ($liste.Count -eq 0) {
-            throw "Aucune mission dans $CheminMissions."
+        if ($Joueur) {
+            $Joueur = ConvertTo-PlayerName -Nom $Joueur
         }
-        $id = Select-Mission -Missions $liste
-        if (-not $id) {
-            Show-Message -Texte 'À bientôt.' -Type Info
+        if (-not $Joueur) {
+            $Joueur = Read-PlayerName
+        }
+
+        if ($Mission) {
+            $etat = Invoke-GameRound -Id $Mission -DureeMaxMinutes $DureeMaxMinutes -Dossier $Dossier -CheminMissions $CheminMissions -Joueur $Joueur -FichierScores $FichierScores
+            if ($PassThru) { $etat }
             return
         }
 
-        if ($id -eq '*scores*') {
-            Show-ScoreBoard -Fichier $FichierScores -Missions $liste -Joueur $Joueur
-            Wait-ReturnToMenu
-            continue
-        }
+        while ($true) {
+            $liste = @(Get-MissionList -Chemin $CheminMissions)
+            if ($liste.Count -eq 0) {
+                throw "Aucune mission dans $CheminMissions."
+            }
+            $id = Select-Mission -Missions $liste
+            if (-not $id) {
+                Show-Message -Texte 'À bientôt.' -Type Info
+                return
+            }
 
-        $etat = Invoke-GameRound -Id $id -DureeMaxMinutes $DureeMaxMinutes -Dossier $Dossier -CheminMissions $CheminMissions -Joueur $Joueur -FichierScores $FichierScores
-        if ($PassThru) { $etat }
-        Wait-ReturnToMenu
+            if ($id -eq '*scores*') {
+                Show-ScoreBoard -Fichier $FichierScores -Missions $liste -Joueur $Joueur
+                Wait-ReturnToMenu
+                continue
+            }
+
+            $etat = Invoke-GameRound -Id $id -DureeMaxMinutes $DureeMaxMinutes -Dossier $Dossier -CheminMissions $CheminMissions -Joueur $Joueur -FichierScores $FichierScores
+            if ($PassThru) { $etat }
+            Wait-ReturnToMenu
+        }
+    }
+    finally {
+        $env:ESCAPEGAME_SANS_EFFETS = $effetsAvant
     }
 }
 

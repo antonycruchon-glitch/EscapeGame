@@ -6,6 +6,10 @@
 BeforeAll {
     . (Join-Path $PSScriptRoot '..\Start-EscapeGame.ps1')
 
+    # Pas de bips ni de pauses pendant les tests.
+    $script:EnvEffetsAvant = $env:ESCAPEGAME_SANS_EFFETS
+    $env:ESCAPEGAME_SANS_EFFETS = '1'
+
     # Crée un dossier de missions de test avec une mission d'un seul indice (processus, connexion, événement, fichier caché).
     function New-TestMissionFolder {
         $dossier = Join-Path $env:TEMP ('EscapeGameMissions8-' + [guid]::NewGuid().ToString('N'))
@@ -122,6 +126,16 @@ Describe 'Lot 8 - Start-EscapeGame' {
         Test-Path -LiteralPath $script:Scores | Should -BeFalse
     }
 
+    It '-SansEffets coupe les effets pendant la partie puis rétablit la valeur d''avant' {
+        $env:ESCAPEGAME_SANS_EFFETS = $null
+        $script:EffetsPendant = $null
+        Mock Show-Menu { $script:EffetsPendant = Test-EffectsEnabled; New-Choix 'Q' }
+        Start-EscapeGame -SansEffets -FichierScores $script:Scores -Mission 'm8' -Dossier $script:Dossier -CheminMissions $script:Missions
+        $script:EffetsPendant | Should -BeFalse
+        $env:ESCAPEGAME_SANS_EFFETS | Should -BeNullOrEmpty
+        $env:ESCAPEGAME_SANS_EFFETS = '1'
+    }
+
     It 'utilise -Joueur sans poser la question' {
         Mock Show-Menu { New-Choix 'Q' }
         Start-EscapeGame -FichierScores $script:Scores -Joueur 'Anthony' -Mission 'm8' -Dossier $script:Dossier -CheminMissions $script:Missions
@@ -230,4 +244,8 @@ Describe 'Lot 8 - ajout d''une mission' {
         Start-EscapeGame -FichierScores $script:Scores -Dossier $script:Dossier -CheminMissions $script:Missions
         Test-Path -LiteralPath $script:Dossier | Should -BeFalse
     }
+}
+
+AfterAll {
+    $env:ESCAPEGAME_SANS_EFFETS = $script:EnvEffetsAvant
 }

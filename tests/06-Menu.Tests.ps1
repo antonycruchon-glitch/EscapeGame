@@ -77,6 +77,92 @@ Describe 'Lot 6 - Show-Story' {
     }
 }
 
+Describe 'Lot 6 - effets et ambiance' {
+    BeforeEach {
+        Mock Write-Host { }
+        Mock Start-Sleep { }
+        $script:EnvAvant = $env:ESCAPEGAME_SANS_EFFETS
+        $env:ESCAPEGAME_SANS_EFFETS = $null
+    }
+    AfterEach {
+        $env:ESCAPEGAME_SANS_EFFETS = $script:EnvAvant
+    }
+
+    It 'Test-EffectsEnabled est vrai par défaut et faux avec ESCAPEGAME_SANS_EFFETS=1' {
+        Test-EffectsEnabled | Should -BeTrue
+        $env:ESCAPEGAME_SANS_EFFETS = '1'
+        Test-EffectsEnabled | Should -BeFalse
+    }
+
+    It 'Invoke-GameSound joue des notes quand les effets sont actifs' {
+        Mock Send-Beep { }
+        Invoke-GameSound -Type Victoire
+        Should -Invoke Send-Beep -Times 4 -Exactly
+    }
+
+    It 'Invoke-GameSound joue une seule note pour une erreur' {
+        Mock Send-Beep { }
+        Invoke-GameSound -Type Erreur
+        Should -Invoke Send-Beep -Times 1 -Exactly -ParameterFilter { $Frequence -eq 220 }
+    }
+
+    It 'Invoke-GameSound reste muet sans effets' {
+        Mock Send-Beep { }
+        $env:ESCAPEGAME_SANS_EFFETS = '1'
+        Invoke-GameSound -Type Succes
+        Should -Invoke Send-Beep -Times 0 -Exactly
+    }
+
+    It 'Invoke-GameSound ne plante pas si la machine n''a pas de son' {
+        Mock Send-Beep { throw 'pas de carte son' }
+        { Invoke-GameSound -Type Record } | Should -Not -Throw
+    }
+
+    It 'Invoke-GameSound refuse un type inconnu' {
+        { Invoke-GameSound -Type 'Autre' } | Should -Throw
+    }
+
+    It 'Write-Typewriter écrit le texte lettre par lettre puis passe à la ligne' {
+        Write-Typewriter -Texte 'ab' -DelaiMs 1
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -eq 'a' }
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -eq 'b' }
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -eq '' }
+    }
+
+    It 'Write-Typewriter gère un texte sur plusieurs lignes et un texte vide' {
+        { Write-Typewriter -Texte "l1`nl2" -DelaiMs 1 } | Should -Not -Throw
+        { Write-Typewriter -Texte '' } | Should -Not -Throw
+    }
+
+    It 'Get-ProgressBar remplit la barre selon l''avancement' {
+        Get-ProgressBar -Fait 0 -Total 4 | Should -Be '[....]'
+        Get-ProgressBar -Fait 2 -Total 4 | Should -Be '[##..]'
+        Get-ProgressBar -Fait 4 -Total 4 | Should -Be '[####]'
+    }
+
+    It 'Get-ProgressBar plafonne la largeur et supporte un total nul ou un dépassement' {
+        (Get-ProgressBar -Fait 6 -Total 30).Length | Should -Be 22
+        Get-ProgressBar -Fait 1 -Total 0 | Should -Be '[]'
+        Get-ProgressBar -Fait 9 -Total 3 | Should -Be '[###]'
+    }
+
+    It 'Show-Banner affiche le titre du jeu' {
+        Show-Banner
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -like '*E S C A P E*' }
+    }
+
+    It 'Show-Banner n''attend pas quand les effets sont coupés' {
+        $env:ESCAPEGAME_SANS_EFFETS = '1'
+        Show-Banner
+        Should -Invoke Start-Sleep -Times 0 -Exactly
+    }
+
+    It 'Show-Story -Effets écrit l''histoire avec la machine à écrire' {
+        Show-Story -Mission ([pscustomobject]@{ titre = 'T'; histoire = 'xy' }) -Effets
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -eq 'x' }
+    }
+}
+
 Describe 'Lot 6 - Show-Menu' {
     BeforeAll {
         $script:Etat = [pscustomobject]@{
@@ -128,6 +214,23 @@ Describe 'Lot 6 - Show-Menu' {
         Should -Invoke Write-Host -ParameterFilter { "$Object" -eq 'Question test' }
         Should -Invoke Write-Host -ParameterFilter { "$Object" -like 'Salle 2/3*' }
         Should -Invoke Write-Host -ParameterFilter { "$Object" -like '*12 min 34 s*' }
+    }
+
+    It 'affiche la barre de progression des salles' {
+        Set-Saisies 'Q'
+        Show-Menu -Etat $script:Etat | Out-Null
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -like 'Salle 2/3  [[]#..]*' }
+    }
+
+    It 'passe le temps restant en rouge sous 5 minutes et en jaune sous 10' {
+        Mock Get-RemainingTime { [timespan]::FromSeconds(200) }
+        Set-Saisies 'Q'
+        Show-Menu -Etat $script:Etat | Out-Null
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -like '*3 min 20 s*' -and $ForegroundColor -eq 'Red' }
+        Mock Get-RemainingTime { [timespan]::FromSeconds(500) }
+        Set-Saisies 'Q'
+        Show-Menu -Etat $script:Etat | Out-Null
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -like '*8 min 20 s*' -and $ForegroundColor -eq 'Yellow' }
     }
 
     It 'ne plante pas quand il n''y a plus d''indice courant' {

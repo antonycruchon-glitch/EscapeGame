@@ -8,6 +8,7 @@ BeforeAll {
     function Show-Message { param($Texte, $Type) }
     function Get-Verdict { param($Etat) }
     function Get-Score { param($Etat) }
+    function Invoke-GameSound { param($Type) }
 }
 
 Describe 'Lot 9 - Get-ScoreBoard' {
@@ -144,6 +145,7 @@ Describe 'Lot 9 - Save-GameScore' {
         Mock Write-Host { }
         Mock Show-Message { }
         Mock Show-RecordAnimation { }
+        Mock Invoke-GameSound { }
         Mock Get-Verdict { 'Resolu' }
         Mock Get-Score { 75 }
         $script:Fichier = Join-Path $env:TEMP ('scores9-' + [guid]::NewGuid().ToString('N') + '.json')

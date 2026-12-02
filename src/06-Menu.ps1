@@ -2,6 +2,161 @@
 # Responsable : Steven
 # Ce lot affiche et lit la saisie ; il ne modifie jamais l'état de la partie.
 
+function Test-EffectsEnabled {
+    <#
+    .SYNOPSIS
+        $true si les effets (machine à écrire, sons, animations) sont actifs.
+    .DESCRIPTION
+        Désactivés par -SansEffets (qui pose la variable d'environnement ESCAPEGAME_SANS_EFFETS à 1)
+        ou directement avec cette variable.
+    #>
+    [CmdletBinding()]
+    param()
+
+    $env:ESCAPEGAME_SANS_EFFETS -ne '1'
+}
+
+function Send-Beep {
+    <#
+    .SYNOPSIS
+        Émet un bip (une fonction à part pour pouvoir la simuler dans les tests).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][int]$Frequence,
+        [Parameter(Mandatory)][int]$DureeMs
+    )
+
+    [Console]::Beep($Frequence, $DureeMs)
+}
+
+function Invoke-GameSound {
+    <#
+    .SYNOPSIS
+        Joue un petit jingle selon l'événement. Ne lève jamais d'erreur (pas de son sur la machine : on continue).
+    .PARAMETER Type
+        Succes (bonne réponse), Erreur, Victoire, Defaite ou Record.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][ValidateSet('Succes', 'Erreur', 'Victoire', 'Defaite', 'Record')][string]$Type
+    )
+
+    if (-not (Test-EffectsEnabled)) {
+        return
+    }
+
+    # Chaque note = fréquence en Hz, durée en ms. La virgule garde la liste d'une seule note intacte.
+    $jingles = @{
+        Succes   = @(@(880, 90), @(1175, 140))
+        Erreur   = @(, @(220, 260))
+        Victoire = @(@(523, 130), @(659, 130), @(784, 130), @(1047, 380))
+        Defaite  = @(@(392, 200), @(330, 200), @(262, 420))
+        Record   = @(@(784, 90), @(988, 90), @(1175, 90), @(1568, 90), @(1175, 90), @(1568, 300))
+    }
+    $notes = $jingles[$Type]
+    try {
+        foreach ($note in $notes) {
+            Send-Beep -Frequence $note[0] -DureeMs $note[1]
+        }
+    }
+    catch { }
+}
+
+function Write-Typewriter {
+    <#
+    .SYNOPSIS
+        Écrit un texte lettre par lettre (effet machine à écrire). Une touche du clavier affiche le reste d'un coup.
+    .PARAMETER Texte
+        Le texte (plusieurs lignes possibles).
+    .PARAMETER DelaiMs
+        Pause entre deux lettres, en millisecondes.
+    .PARAMETER Couleur
+        Couleur du texte.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][AllowEmptyString()][string]$Texte,
+        [int]$DelaiMs = 8,
+        [string]$Couleur = 'Gray'
+    )
+
+    $rapide = $false
+    foreach ($ligne in ($Texte -split "`r?`n")) {
+        foreach ($caractere in $ligne.ToCharArray()) {
+            Write-Host $caractere -NoNewline -ForegroundColor $Couleur
+            if (-not $rapide) {
+                Start-Sleep -Milliseconds $DelaiMs
+                try {
+                    if ([Console]::KeyAvailable) {
+                        [void][Console]::ReadKey($true)
+                        $rapide = $true
+                    }
+                }
+                catch {
+                    # Pas de vraie console (ISE, redirection) : on affiche sans délai.
+                    $rapide = $true
+                }
+            }
+        }
+        Write-Host ''
+    }
+}
+
+function Get-ProgressBar {
+    <#
+    .SYNOPSIS
+        Retourne une barre de progression en texte, par exemple [####......].
+    .PARAMETER Fait
+        Nombre d'étapes terminées.
+    .PARAMETER Total
+        Nombre total d'étapes.
+    .PARAMETER Largeur
+        Largeur maximale de la barre (20 par défaut).
+    #>
+    [CmdletBinding()]
+    param(
+        [int]$Fait,
+        [int]$Total,
+        [int]$Largeur = 20
+    )
+
+    if ($Total -le 0) {
+        return '[]'
+    }
+    $largeurBarre = [math]::Min($Total, $Largeur)
+    $plein = [int][math]::Floor([math]::Max(0, [math]::Min($Fait, $Total)) * $largeurBarre / $Total)
+    '[' + ('#' * $plein) + ('.' * ($largeurBarre - $plein)) + ']'
+}
+
+function Show-Banner {
+    <#
+    .SYNOPSIS
+        Affiche le bandeau d'accueil du jeu (avec un petit défilement si les effets sont actifs).
+    #>
+    [CmdletBinding()]
+    param()
+
+    $lignes = @(
+        '  +----------------------------------------------------+',
+        '  |                                                    |',
+        '  |      E S C A P E   G A M E   S Y S A D M I N       |',
+        '  |                                                    |',
+        '  |   Enquêtez avec PowerShell. Rien ne reste après.   |',
+        '  |                                                    |',
+        '  +----------------------------------------------------+'
+    )
+    $couleurs = 'DarkCyan', 'Cyan', 'Cyan', 'Cyan', 'White', 'Cyan', 'DarkCyan'
+    $pause = Test-EffectsEnabled
+
+    Write-Host ''
+    for ($i = 0; $i -lt $lignes.Count; $i++) {
+        Write-Host $lignes[$i] -ForegroundColor $couleurs[$i]
+        if ($pause) { Start-Sleep -Milliseconds 70 }
+    }
+    Write-Host ''
+}
+
 function Select-Mission {
     <#
     .SYNOPSIS
@@ -50,16 +205,24 @@ function Show-Story {
         Affiche l'histoire de la mission.
     .PARAMETER Mission
         La mission chargée par Import-Mission.
+    .PARAMETER Effets
+        Écrit l'histoire lettre par lettre (une touche l'affiche d'un coup).
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)]$Mission
+        [Parameter(Mandatory)]$Mission,
+        [switch]$Effets
     )
 
     Write-Host ''
     Write-Host ('=== {0} ===' -f $Mission.titre) -ForegroundColor Cyan
     Write-Host ''
-    Write-Host $Mission.histoire
+    if ($Effets) {
+        Write-Typewriter -Texte ([string]$Mission.histoire)
+    }
+    else {
+        Write-Host $Mission.histoire
+    }
     Write-Host ''
 }
 
@@ -88,11 +251,15 @@ function Show-Menu {
     $total = @($Etat.Mission.indices).Count
 
     Write-Host ''
-    Write-Host ('Salle {0}/{1}' -f ($Etat.IndiceCourant + 1), $total) -ForegroundColor Cyan
+    Write-Host ('Salle {0}/{1}  {2}' -f ($Etat.IndiceCourant + 1), $total, (Get-ProgressBar -Fait ([int]$Etat.IndiceCourant) -Total $total)) -ForegroundColor Cyan
     if ($indice) {
         Write-Host $indice.enonce
     }
-    Write-Host ('Temps restant : {0} min {1:00} s   |   Aides utilisées : {2}' -f [int][math]::Floor($restant.TotalMinutes), $restant.Seconds, $Etat.Aides)
+    # Le temps passe au jaune sous 10 minutes, au rouge sous 5.
+    $couleurTemps = @{}
+    if ($restant.TotalMinutes -lt 5) { $couleurTemps.ForegroundColor = 'Red' }
+    elseif ($restant.TotalMinutes -lt 10) { $couleurTemps.ForegroundColor = 'Yellow' }
+    Write-Host ('Temps restant : {0} min {1:00} s   |   Aides utilisées : {2}' -f [int][math]::Floor($restant.TotalMinutes), $restant.Seconds, $Etat.Aides) @couleurTemps
 
     while ($true) {
         $saisie = (Read-PlayerAnswer -Invite 'Votre réponse (A = aide, Q = quitter)').Trim()

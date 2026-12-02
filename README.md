@@ -4,7 +4,7 @@ Jeu d'enquête en console : le joueur résout des indices avec de vraies cmdlets
 machine où le script a posé de fausses preuves (processus, journal d'événements, fichier caché,
 connexion réseau). À la fin, tout est nettoyé.
 
-> V1 : un tutoriel (3 salles très simples) et deux missions (« Le fichier fantôme » et « Le serveur qui ralentit »), avec un classement des meilleurs scores. D'autres missions s'ajoutent sans toucher au code (voir plus bas).
+> V1 : un tutoriel (3 salles très simples), deux missions (« Le fichier fantôme » et « Le serveur qui ralentit ») et une mission experte de 12 salles (« Opération Minuit »), avec classement, titres, succès et effets (machine à écrire, sons). D'autres missions s'ajoutent sans toucher au code (voir plus bas).
 
 ## Prérequis
 
@@ -33,6 +33,7 @@ Sans paramètre, le jeu propose la liste des missions. Paramètres facultatifs :
 | `-CheminMissions` | Dossier des missions | `missions\` à côté du script |
 | `-Joueur` | Nom du joueur pour le classement (sinon demandé au démarrage ; Entrée = nom de la session Windows) | demandé |
 | `-FichierScores` | Fichier JSON des scores | `scores.json` à côté du script |
+| `-SansEffets` | Coupe la machine à écrire, les sons et les pauses d'animation | effets actifs |
 
 Exemple : `.\Start-EscapeGame.ps1 -Mission fichier-fantome -DureeMaxMinutes 20`
 
@@ -46,6 +47,14 @@ au nettoyage.
 
 **Tutoriel** : la première mission du menu, 3 salles très simples (processus, journal d'événements, fichier caché),
 pour se faire la main. Elle ne compte pas dans le classement.
+
+**Ambiance** : bandeau d'accueil, histoire écrite lettre par lettre (une touche l'affiche d'un coup), barre de
+progression des salles, temps restant jaune sous 10 minutes puis rouge sous 5, petits jingles (bonne réponse,
+erreur, victoire, défaite, record). `-SansEffets` désactive tout cela.
+
+**Titre et succès** (écran de fin, mission résolue) : *Stagiaire* (moins de 50), *Technicien* (50 et plus),
+*Administrateur* (75), *Architecte* (90), *Légende du SI* (100). Succès : *Sans aide*, *Sans faute*, *Éclair*
+(résolue en moins du quart du temps), *Score parfait*.
 
 **Classement** : `S` dans le menu des missions affiche, par mission, les 5 meilleurs scores de tous les joueurs
 (**collectif**) et le meilleur score du joueur courant (**perso**). Seules les parties `Resolu` des missions classées
@@ -121,6 +130,9 @@ ralentit », remplacer `sys_helper` par `backup_svc`, `NightSync` par `BackupSyn
 | 16 | Jouer le tutoriel jusqu'au bout | Les 3 salles se résolvent avec les commandes des aides ; message « le score n'est pas enregistré » ; aucun fichier `scores.json` créé | à remplir |
 | 17 | Résoudre une vraie mission, puis taper `S` dans le menu | Le score apparaît au classement avec le nom du joueur et la mention « <- vous » | à remplir |
 | 18 | Refaire la même mission avec un meilleur score (ou changer de nom avec `-Joueur`) | Animation de record (collectif ou personnel) et message avec l'ancien record | à remplir |
+| 19 | Lancer le jeu normalement, puis avec `-SansEffets` | Bandeau et histoire animés, jingles audibles ; avec `-SansEffets` tout s'affiche d'un coup et sans son | à remplir |
+| 20 | Pendant la partie, laisser passer 5 minutes de la limite (ex. `-DureeMaxMinutes 6`) | Le temps restant passe au jaune puis au rouge | à remplir |
+| 21 | Jouer « Opération Minuit » avec les commandes des aides | Les 12 salles sont résolvables ; titre et succès affichés à la fin | à remplir |
 
 ## Structure
 

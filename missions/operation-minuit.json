@@ -1,0 +1,158 @@
+{
+  "id": "operation-minuit",
+  "titre": "Opération Minuit (expert, 12 salles)",
+  "histoire": "00 h 17. L'alarme de la banque Dubois SA vient de vous réveiller : un compte administrateur s'est activé en pleine nuit et des données auraient quitté le serveur. Vous êtes l'administrateur d'astreinte, seul face à la machine. Remontez la piste : deux processus qui se font passer pour des outils légitimes, deux événements dans le journal, deux fichiers cachés. Chaque minute compte, et les traces sont réelles. Le dossier de l'enquête est {dossier}.",
+  "denouement": "Le compte r.dubois s'est connecté à 00:03 depuis la station WKS-042, puis a été élevé dans le groupe Administrateurs. Deux outils déguisés, svc_update (vers 127.66.9.9:8443) et cron_sync (vers 127.66.9.10:9001), ont servi à exfiltrer 4821 fiches clients, selon le plan nommé TRANSFERT-NUIT. Compte désactivé, machine isolée, dossier transmis à la sécurité. Belle nuit de travail.",
+  "ordreAleatoire": false,
+  "ordre": 200,
+  "preuves": [
+    {
+      "type": "processus",
+      "nom": "svc_update"
+    },
+    {
+      "type": "processus",
+      "nom": "cron_sync"
+    },
+    {
+      "type": "connexion",
+      "processus": "svc_update",
+      "adresse": "127.66.9.9",
+      "port": 8443
+    },
+    {
+      "type": "connexion",
+      "processus": "cron_sync",
+      "adresse": "127.66.9.10",
+      "port": 9001
+    },
+    {
+      "type": "evenement",
+      "source": "MidnightGuard",
+      "id": 7001,
+      "message": "MidnightGuard : connexion du compte r.dubois depuis la station WKS-042 à 00:03."
+    },
+    {
+      "type": "evenement",
+      "source": "MidnightAudit",
+      "id": 7002,
+      "message": "MidnightAudit : le compte r.dubois a été ajouté au groupe Administrateurs."
+    },
+    {
+      "type": "fichier_cache",
+      "dossier": "r.dubois",
+      "nom": ".plan.txt",
+      "contenu": "TRANSFERT-NUIT"
+    },
+    {
+      "type": "fichier_cache",
+      "dossier": "exfil",
+      "nom": ".compteur.txt",
+      "contenu": "4821"
+    }
+  ],
+  "indices": [
+    {
+      "enonce": "Un processus dont le nom commence par svc_ se fait passer pour un outil de mise à jour. Quel est son nom complet ?",
+      "reponse": "svc_update",
+      "aides": [
+        "Get-Process liste les processus ; filtrez sur le début du nom.",
+        "Get-Process svc_*"
+      ]
+    },
+    {
+      "enonce": "Combien de processus suspects tournent, en comptant ceux dont le nom commence par svc_ ou par cron_ ?",
+      "reponse": "2",
+      "aides": [
+        "Get-Process accepte plusieurs motifs : Get-Process svc_*, cron_*",
+        "(Get-Process svc_*, cron_*).Count"
+      ]
+    },
+    {
+      "enonce": "Sur quel port distant le processus svc_update est-il connecté ?",
+      "reponse": "8443",
+      "aides": [
+        "Get-NetTCPConnection liste les connexions ; chacune a un OwningProcess (l'Id du processus).",
+        "Get-NetTCPConnection -OwningProcess (Get-Process svc_update).Id"
+      ]
+    },
+    {
+      "enonce": "Vers quelle adresse IP distante le processus cron_sync est-il connecté ?",
+      "reponse": "127.66.9.10",
+      "aides": [
+        "Même méthode que pour svc_update : on part de l'Id du processus.",
+        "Get-NetTCPConnection -OwningProcess (Get-Process cron_sync).Id | Select-Object RemoteAddress, RemotePort"
+      ]
+    },
+    {
+      "enonce": "Le journal Application contient un événement de la source MidnightGuard. Quel compte s'est connecté ?",
+      "reponse": "r.dubois",
+      "aides": [
+        "Get-WinEvent lit les journaux ; celui à interroger s'appelle Application.",
+        "Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'MidnightGuard' } | Format-List Message"
+      ]
+    },
+    {
+      "enonce": "Depuis quelle station de travail ce compte s'est-il connecté ?",
+      "reponse": "WKS-042",
+      "aides": [
+        "La réponse est dans le message du même événement MidnightGuard.",
+        "Format-List Message affiche le message en entier, sans le couper."
+      ]
+    },
+    {
+      "enonce": "À quelle heure (format hh:mm) la connexion a-t-elle eu lieu, d'après le message de l'événement ?",
+      "reponse": [
+        "00:03",
+        "00h03",
+        "0h03"
+      ],
+      "aides": [
+        "L'heure est écrite dans le message de l'événement MidnightGuard.",
+        "Ne confondez pas avec l'heure de création de l'événement : c'est celle écrite dans son message qui compte."
+      ]
+    },
+    {
+      "enonce": "Quel est l'Id de l'événement de la source MidnightAudit ?",
+      "reponse": "7002",
+      "aides": [
+        "Même journal (Application), autre source : MidnightAudit.",
+        "Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'MidnightAudit' } | Select-Object Id, Message"
+      ]
+    },
+    {
+      "enonce": "Dans quel groupe le compte a-t-il été ajouté, d'après le message de l'événement MidnightAudit ?",
+      "reponse": "Administrateurs",
+      "aides": [
+        "Le groupe est cité dans le message de l'événement MidnightAudit.",
+        "Select-Object Message, ou Format-List Message pour le voir en entier."
+      ]
+    },
+    {
+      "enonce": "Le dossier {dossier}\\profils\\r.dubois contient un fichier invisible. Quel est son nom (avec le point initial) ?",
+      "reponse": [
+        ".plan.txt"
+      ],
+      "aides": [
+        "Un fichier caché n'apparaît qu'avec -Force.",
+        "Get-ChildItem '{dossier}\\profils\\r.dubois' -Force"
+      ]
+    },
+    {
+      "enonce": "Quel nom de code ce fichier .plan.txt contient-il ?",
+      "reponse": "TRANSFERT-NUIT",
+      "aides": [
+        "Get-Content lit le contenu d'un fichier ; pensez au chemin complet.",
+        "Get-Content '{dossier}\\profils\\r.dubois\\.plan.txt'"
+      ]
+    },
+    {
+      "enonce": "Le dossier {dossier}\\profils\\exfil cache aussi un fichier : il contient un nombre, celui des fiches clients exfiltrées. Quel est ce nombre ?",
+      "reponse": "4821",
+      "aides": [
+        "Même méthode : lister avec -Force, puis lire le fichier trouvé.",
+        "Get-ChildItem '{dossier}\\profils\\exfil' -Force | Get-Content"
+      ]
+    }
+  ]
+}

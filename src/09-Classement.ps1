@@ -183,6 +183,9 @@ function Save-GameScore {
         $resultat = Add-Score -Fichier $Fichier -Joueur $Joueur -Mission ([string]$Etat.Mission.id) -Score $score
         Show-Message -Texte "Score enregistré pour $Joueur : $score/100." -Type Info
 
+        if ($resultat.Collectif -or $resultat.Perso) {
+            Invoke-GameSound -Type Record
+        }
         if ($resultat.Collectif) {
             Show-RecordAnimation -Type Collectif
             if ($null -ne $resultat.AncienCollectif) {

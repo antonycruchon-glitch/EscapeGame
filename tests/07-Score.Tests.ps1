@@ -79,6 +79,54 @@ Describe 'Lot 7 - Get-RemainingTime' {
     }
 }
 
+Describe 'Lot 7 - Get-Rank' {
+    It 'donne un titre selon le score d''une mission résolue' {
+        Get-Rank -Score 100 | Should -Be 'Légende du SI'
+        Get-Rank -Score 95 | Should -Be 'Architecte'
+        Get-Rank -Score 80 | Should -Be 'Administrateur'
+        Get-Rank -Score 60 | Should -Be 'Technicien'
+        Get-Rank -Score 10 | Should -Be 'Stagiaire'
+    }
+
+    It 'donne le titre d''enquêteur en herbe si la mission n''est pas résolue, même avec un bon score' {
+        Get-Rank -Score 100 -Resolu $false | Should -Be 'Enquêteur en herbe'
+    }
+
+    It 'a des seuils inclusifs (90, 75, 50)' {
+        Get-Rank -Score 90 | Should -Be 'Architecte'
+        Get-Rank -Score 75 | Should -Be 'Administrateur'
+        Get-Rank -Score 50 | Should -Be 'Technicien'
+        Get-Rank -Score 49 | Should -Be 'Stagiaire'
+    }
+}
+
+Describe 'Lot 7 - Get-Badge' {
+    It 'débloque les quatre succès pour une partie parfaite et rapide' {
+        $badges = @(Get-Badge -Etat (New-TestState -MinutesEcoulees 2))
+        $badges | Should -Contain 'Sans aide'
+        $badges | Should -Contain 'Sans faute'
+        $badges | Should -Contain 'Éclair'
+        $badges | Should -Contain 'Score parfait'
+    }
+
+    It 'retire Sans aide après une aide, et Sans faute après une erreur' {
+        $badges = @(Get-Badge -Etat (New-TestState -MinutesEcoulees 2 -Aides 1 -Erreurs 1))
+        $badges | Should -Not -Contain 'Sans aide'
+        $badges | Should -Not -Contain 'Sans faute'
+        $badges | Should -Not -Contain 'Score parfait'
+        $badges | Should -Contain 'Éclair'
+    }
+
+    It 'retire Éclair au-delà du quart du temps' {
+        # durée max 30 min : le quart est 7,5 min
+        @(Get-Badge -Etat (New-TestState -MinutesEcoulees 10)) | Should -Not -Contain 'Éclair'
+    }
+
+    It 'ne donne aucun succès si la mission n''est pas résolue' {
+        @(Get-Badge -Etat (New-TestState -IndicesValides 1)).Count | Should -Be 0
+    }
+}
+
 Describe 'Lot 7 - Show-EndScreen' {
     BeforeEach {
         Mock Write-Host { }
@@ -88,6 +136,18 @@ Describe 'Lot 7 - Show-EndScreen' {
         Show-EndScreen -Etat (New-TestState -Aides 1)
         Should -Invoke Write-Host -ParameterFilter { "$Object" -like 'Score : 90/100*' }
         Should -Invoke Write-Host -ParameterFilter { "$Object" -eq 'Fin' }
+    }
+
+    It 'affiche le titre gagné et les succès' {
+        Show-EndScreen -Etat (New-TestState -MinutesEcoulees 2)
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -eq 'Titre : Légende du SI' }
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -like 'Succès : *Sans aide*' }
+    }
+
+    It 'n''affiche aucun succès pour une mission échouée' {
+        Show-EndScreen -Etat (New-TestState -IndicesValides 1)
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -like 'Succès : *' } -Times 0 -Exactly
+        Should -Invoke Write-Host -ParameterFilter { "$Object" -eq 'Titre : Enquêteur en herbe' }
     }
 
     It 'affiche en vert une mission résolue et en rouge une mission échouée' {
