@@ -7,7 +7,9 @@ param(
     [string]$Mission,
     [int]$DureeMaxMinutes = 45,
     [string]$Dossier = (Join-Path $env:ProgramData 'EscapeGame'),
-    [string]$CheminMissions = (Join-Path $PSScriptRoot 'missions')
+    [string]$CheminMissions = (Join-Path $PSScriptRoot 'missions'),
+    [string]$Joueur,
+    [string]$FichierScores = (Join-Path $PSScriptRoot 'scores.json')
 )
 
 # Charge les fichiers des lots (un fichier par lot). Une boucle foreach, pas ForEach-Object :
@@ -56,60 +58,40 @@ function Test-GamePrerequisite {
     }
 }
 
-function Start-EscapeGame {
+function Invoke-GameRound {
     <#
     .SYNOPSIS
-        Lance une partie d'Escape Game sysadmin.
+        Joue une partie complète d'une mission : mise en place, jeu, écran de fin, nettoyage.
     .DESCRIPTION
-        Ordre prévu :
-          1. Vérifier les prérequis (administrateur, Windows PowerShell 5.1).
-          2. Choisir la mission (-Mission, sinon Get-MissionList puis Select-Mission), l'importer.
-          3. try :
-               Initialize-SystemEvidence et Initialize-TraceEvidence ;
-               boucle : Show-Menu, puis Read-PlayerAnswer + Test-Answer, ou Get-Hint, ou abandon ;
-               la boucle s'arrête quand Get-CurrentClue rend $null, quand Get-RemainingTime est nul
-               ou quand le joueur quitte ;
-               Show-EndScreen.
-          4. finally : Remove-Evidence, quoi qu'il arrive (fin normale, erreur, Ctrl+C).
-    .PARAMETER Mission
-        Id de la mission ; sans lui, le menu de choix est affiché.
+        La partie s'arrête quand Get-CurrentClue rend $null, quand le temps est écoulé ou quand le joueur quitte.
+        Le nettoyage (Remove-Evidence) se fait toujours, même après une erreur ou Ctrl+C.
+        Retourne l'état final de la partie.
+    .PARAMETER Id
+        Id de la mission à jouer.
     .PARAMETER DureeMaxMinutes
         Limite de temps de la partie.
     .PARAMETER Dossier
-        Dossier de travail du jeu (preuves et registre), supprimé à la fin.
+        Dossier de travail du jeu.
     .PARAMETER CheminMissions
         Dossier des missions.
-    .PARAMETER PassThru
-        Retourne l'état final de la partie (utile pour les tests ; rien n'est retourné sinon).
+    .PARAMETER Joueur
+        Nom du joueur pour le classement ; sans nom, aucun score n'est enregistré.
+    .PARAMETER FichierScores
+        Fichier des scores (voir le lot 9).
     #>
     [CmdletBinding()]
     param(
-        [string]$Mission,
+        [Parameter(Mandatory)][string]$Id,
         [int]$DureeMaxMinutes = 45,
-        [string]$Dossier = (Join-Path $env:ProgramData 'EscapeGame'),
-        [string]$CheminMissions = (Join-Path $PSScriptRoot 'missions'),
-        [switch]$PassThru
+        [Parameter(Mandatory)][string]$Dossier,
+        [Parameter(Mandatory)][string]$CheminMissions,
+        [string]$Joueur,
+        [string]$FichierScores
     )
-
-    # Rien n'est posé tant que les prérequis ne sont pas remplis : pas de nettoyage à faire en cas d'échec ici.
-    Test-GamePrerequisite
 
     $etat = $null
     try {
-        $id = $Mission
-        if (-not $id) {
-            $liste = @(Get-MissionList -Chemin $CheminMissions)
-            if ($liste.Count -eq 0) {
-                throw "Aucune mission dans $CheminMissions."
-            }
-            $id = Select-Mission -Missions $liste
-            if (-not $id) {
-                Show-Message -Texte 'À bientôt.' -Type Info
-                return
-            }
-        }
-
-        $missionChargee = Import-Mission -Chemin $CheminMissions -Id $id -Dossier $Dossier
+        $missionChargee = Import-Mission -Chemin $CheminMissions -Id $Id -Dossier $Dossier
         Set-ClueOrder -Mission $missionChargee
         $etat = New-GameState -Mission $missionChargee -DureeMaxMinutes $DureeMaxMinutes
 
@@ -131,11 +113,11 @@ function Start-EscapeGame {
             }
 
             $choix = Show-Menu -Etat $etat
-            if ($choix -eq 'Q') {
+            if ($choix.Action -eq 'Quitter') {
                 $etat.Abandon = $true
                 break
             }
-            elseif ($choix -eq 'A') {
+            elseif ($choix.Action -eq 'Aide') {
                 $aide = Get-Hint -Etat $etat
                 if ($aide) {
                     Show-Message -Texte "Aide : $aide" -Type Info
@@ -144,21 +126,18 @@ function Start-EscapeGame {
                     Show-Message -Texte 'Il n''y a plus d''aide pour cette salle.' -Type Info
                 }
             }
+            elseif (Test-Answer -Etat $etat -Reponse $choix.Reponse) {
+                Show-Message -Texte 'Bonne réponse !' -Type Succes
+            }
             else {
-                $reponse = Read-PlayerAnswer
-                if ([string]::IsNullOrWhiteSpace($reponse)) {
-                    Show-Message -Texte 'Réponse vide.' -Type Erreur
-                }
-                elseif (Test-Answer -Etat $etat -Reponse $reponse) {
-                    Show-Message -Texte 'Bonne réponse !' -Type Succes
-                }
-                else {
-                    Show-Message -Texte 'Ce n''est pas la bonne réponse.' -Type Erreur
-                }
+                Show-Message -Texte 'Ce n''est pas la bonne réponse.' -Type Erreur
             }
         }
 
         Show-EndScreen -Etat $etat
+        if ($Joueur -and $FichierScores) {
+            Save-GameScore -Etat $etat -Joueur $Joueur -Fichier $FichierScores
+        }
     }
     finally {
         # Quoi qu'il arrive : fin normale, abandon, erreur ou Ctrl+C.
@@ -171,8 +150,85 @@ function Start-EscapeGame {
         }
     }
 
-    if ($PassThru) {
-        $etat
+    $etat
+}
+
+function Start-EscapeGame {
+    <#
+    .SYNOPSIS
+        Lance l'Escape Game sysadmin.
+    .DESCRIPTION
+        Ordre prévu :
+          1. Vérifier les prérequis (administrateur, Windows PowerShell 5.1).
+          2. Avec -Mission : une seule partie de cette mission, puis le script se termine.
+             Sans -Mission : menu des missions (Get-MissionList + Select-Mission) ; après chaque partie,
+             le joueur revient à ce menu (Wait-ReturnToMenu) et peut jouer une autre mission, voir le classement (S)
+             ou quitter (Q). Le nom du joueur est demandé une fois au début (-Joueur pour le passer).
+          3. Chaque partie passe par Invoke-GameRound : preuves, jeu, écran de fin, puis nettoyage
+             (Remove-Evidence) quoi qu'il arrive.
+    .PARAMETER Mission
+        Id de la mission ; sans lui, le menu de choix est affiché.
+    .PARAMETER DureeMaxMinutes
+        Limite de temps de chaque partie.
+    .PARAMETER Dossier
+        Dossier de travail du jeu (preuves et registre), supprimé à la fin de chaque partie.
+    .PARAMETER CheminMissions
+        Dossier des missions.
+    .PARAMETER Joueur
+        Nom du joueur pour le classement ; demandé au démarrage s'il n'est pas donné.
+    .PARAMETER FichierScores
+        Fichier des scores (scores.json à côté du script par défaut). Un fichier partagé sur le réseau
+        donne un classement collectif entre plusieurs machines.
+    .PARAMETER PassThru
+        Retourne l'état final de chaque partie jouée (utile pour les tests ; rien n'est retourné sinon).
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$Mission,
+        [int]$DureeMaxMinutes = 45,
+        [string]$Dossier = (Join-Path $env:ProgramData 'EscapeGame'),
+        [string]$CheminMissions = (Join-Path $PSScriptRoot 'missions'),
+        [string]$Joueur,
+        [string]$FichierScores = (Join-Path $PSScriptRoot 'scores.json'),
+        [switch]$PassThru
+    )
+
+    # Rien n'est posé tant que les prérequis ne sont pas remplis : pas de nettoyage à faire en cas d'échec ici.
+    Test-GamePrerequisite
+
+    if ($Joueur) {
+        $Joueur = ConvertTo-PlayerName -Nom $Joueur
+    }
+    if (-not $Joueur) {
+        $Joueur = Read-PlayerName
+    }
+
+    if ($Mission) {
+        $etat = Invoke-GameRound -Id $Mission -DureeMaxMinutes $DureeMaxMinutes -Dossier $Dossier -CheminMissions $CheminMissions -Joueur $Joueur -FichierScores $FichierScores
+        if ($PassThru) { $etat }
+        return
+    }
+
+    while ($true) {
+        $liste = @(Get-MissionList -Chemin $CheminMissions)
+        if ($liste.Count -eq 0) {
+            throw "Aucune mission dans $CheminMissions."
+        }
+        $id = Select-Mission -Missions $liste
+        if (-not $id) {
+            Show-Message -Texte 'À bientôt.' -Type Info
+            return
+        }
+
+        if ($id -eq '*scores*') {
+            Show-ScoreBoard -Fichier $FichierScores -Missions $liste -Joueur $Joueur
+            Wait-ReturnToMenu
+            continue
+        }
+
+        $etat = Invoke-GameRound -Id $id -DureeMaxMinutes $DureeMaxMinutes -Dossier $Dossier -CheminMissions $CheminMissions -Joueur $Joueur -FichierScores $FichierScores
+        if ($PassThru) { $etat }
+        Wait-ReturnToMenu
     }
 }
 

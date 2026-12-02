@@ -51,6 +51,11 @@ Describe 'Lot 6 - Select-Mission' {
         Select-Mission -Missions $script:Missions | Should -BeNullOrEmpty
     }
 
+    It 'retourne *scores* si le joueur demande le classement, puis on peut encore choisir' {
+        Set-Saisies 's'
+        Select-Mission -Missions $script:Missions | Should -Be '*scores*'
+    }
+
     It 'affiche le titre de chaque mission' {
         Set-Saisies '1'
         Select-Mission -Missions $script:Missions | Out-Null
@@ -88,19 +93,33 @@ Describe 'Lot 6 - Show-Menu' {
         Mock Get-RemainingTime { [timespan]::FromSeconds(754) }
     }
 
-    It 'retourne R, A ou Q selon la saisie, en majuscules ou minuscules' {
-        Set-Saisies 'r'
-        Show-Menu -Etat $script:Etat | Should -Be 'R'
-        Set-Saisies 'A'
-        Show-Menu -Etat $script:Etat | Should -Be 'A'
-        Set-Saisies ' q '
-        Show-Menu -Etat $script:Etat | Should -Be 'Q'
+    It 'retourne la réponse tapée directement, sans passer par R' {
+        Set-Saisies '  PHOENIX '
+        $choix = Show-Menu -Etat $script:Etat
+        $choix.Action | Should -Be 'Repondre'
+        $choix.Reponse | Should -Be 'PHOENIX'
     }
 
-    It 'redemande après une saisie invalide' {
-        Set-Saisies 'x', '', 'rr', 'Q'
-        Show-Menu -Etat $script:Etat | Should -Be 'Q'
-        Should -Invoke Read-Host -Times 4 -Exactly
+    It 'A donne l''aide et Q quitte, en majuscules ou minuscules' {
+        Set-Saisies 'a'
+        (Show-Menu -Etat $script:Etat).Action | Should -Be 'Aide'
+        Set-Saisies 'A'
+        (Show-Menu -Etat $script:Etat).Action | Should -Be 'Aide'
+        Set-Saisies ' q '
+        (Show-Menu -Etat $script:Etat).Action | Should -Be 'Quitter'
+    }
+
+    It 'une réponse qui contient A ou Q sans être A ou Q reste une réponse' {
+        Set-Saisies 'abc'
+        (Show-Menu -Etat $script:Etat).Action | Should -Be 'Repondre'
+        Set-Saisies 'qq'
+        (Show-Menu -Etat $script:Etat).Action | Should -Be 'Repondre'
+    }
+
+    It 'redemande après une saisie vide, sans la compter comme réponse' {
+        Set-Saisies '', '   ', 'Q'
+        (Show-Menu -Etat $script:Etat).Action | Should -Be 'Quitter'
+        Should -Invoke Read-Host -Times 3 -Exactly
     }
 
     It 'affiche l''énoncé, le numéro de salle et le temps restant' {
@@ -118,6 +137,37 @@ Describe 'Lot 6 - Show-Menu' {
     }
 }
 
+Describe 'Lot 6 - nom du joueur' {
+    BeforeEach {
+        Mock Write-Host { }
+        Mock Read-Host { $script:Saisies.Dequeue() }
+    }
+
+    It 'ConvertTo-PlayerName garde lettres accentuées, chiffres, espace et _ . -' {
+        ConvertTo-PlayerName -Nom '  Éloïse_2.0 - x ' | Should -Be 'Éloïse_2.0 - x'
+    }
+
+    It 'ConvertTo-PlayerName retire les caractères spéciaux et coupe à 20 caractères' {
+        ConvertTo-PlayerName -Nom 'a<b>"c|d;e' | Should -Be 'abcde'
+        (ConvertTo-PlayerName -Nom ('x' * 50)).Length | Should -Be 20
+    }
+
+    It 'ConvertTo-PlayerName accepte une valeur vide ou nulle' {
+        ConvertTo-PlayerName -Nom '' | Should -Be ''
+        ConvertTo-PlayerName -Nom $null | Should -Be ''
+    }
+
+    It 'Read-PlayerName retourne le nom saisi, nettoyé' {
+        Set-Saisies ' Steven<> '
+        Read-PlayerName | Should -Be 'Steven'
+    }
+
+    It 'Read-PlayerName retourne un nom non vide si le joueur tape seulement Entrée' {
+        Set-Saisies ''
+        Read-PlayerName | Should -Not -BeNullOrEmpty
+    }
+}
+
 Describe 'Lot 6 - Read-PlayerAnswer et Show-Message' {
     BeforeEach {
         Mock Write-Host { }
@@ -132,6 +182,18 @@ Describe 'Lot 6 - Read-PlayerAnswer et Show-Message' {
     It 'Read-PlayerAnswer retourne une chaîne vide si la saisie est vide' {
         Set-Saisies ''
         Read-PlayerAnswer | Should -Be ''
+    }
+
+    It 'Read-PlayerAnswer affiche l''invite demandée' {
+        Set-Saisies 'x'
+        Read-PlayerAnswer -Invite 'Mon invite' | Out-Null
+        Should -Invoke Read-Host -ParameterFilter { $Prompt -eq 'Mon invite' }
+    }
+
+    It 'Wait-ReturnToMenu attend une saisie puis rend la main' {
+        Set-Saisies ''
+        { Wait-ReturnToMenu } | Should -Not -Throw
+        Should -Invoke Read-Host -Times 1 -Exactly
     }
 
     It 'Show-Message refuse un Type inconnu' {

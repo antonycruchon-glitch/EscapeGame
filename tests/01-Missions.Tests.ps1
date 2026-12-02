@@ -57,6 +57,23 @@ Describe 'Lot 1 - fichier de la mission V1' {
     }
 }
 
+Describe 'Lot 1 - mission Tutoriel' {
+    BeforeAll {
+        $script:Tuto = Get-Content (Join-Path $PSScriptRoot '..\missions\tutoriel.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    }
+
+    It 'a 3 salles très simples, 2 aides chacune' {
+        @($script:Tuto.indices).Count | Should -Be 3
+        foreach ($indice in $script:Tuto.indices) { @($indice.aides).Count | Should -Be 2 }
+    }
+
+    It 'ne compte pas dans le classement et garde l''ordre des salles' {
+        $script:Tuto.classement | Should -BeFalse
+        $script:Tuto.ordreAleatoire | Should -BeFalse
+        $script:Tuto.ordre | Should -Be 0
+    }
+}
+
 Describe 'Lot 1 - mission V1 en ordre aléatoire' {
     BeforeAll {
         $script:Mission = Get-Content (Join-Path $PSScriptRoot '..\missions\fichier-fantome.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -110,6 +127,14 @@ Describe 'Lot 1 - mission livrée <Id>' -ForEach $MissionsLivrees {
         foreach ($c in @($script:M.preuves | Where-Object { $_.type -eq 'connexion' })) {
             $noms | Should -Contain $c.processus
             $c.adresse | Should -BeLike '127.*'
+        }
+    }
+
+    It 'n''a aucune réponse acceptée qui soit A ou Q (mots réservés du menu)' {
+        foreach ($indice in $script:M.indices) {
+            foreach ($reponse in @($indice.reponse)) {
+                ([string]$reponse).Trim() | Should -Not -BeIn 'A', 'Q', 'a', 'q'
+            }
         }
     }
 
@@ -184,6 +209,19 @@ Describe 'Lot 1 - Get-MissionList' {
         $liste = @(Get-MissionList -Chemin (Join-Path $PSScriptRoot '..\missions'))
         ($liste | ForEach-Object Id) | Should -Contain 'fichier-fantome'
         ($liste | ForEach-Object Id) | Should -Not -Contain '_modele'
+    }
+
+    It 'propose le tutoriel en premier (champ ordre)' {
+        $liste = @(Get-MissionList -Chemin (Join-Path $PSScriptRoot '..\missions'))
+        $liste[0].Id | Should -Be 'tutoriel'
+    }
+
+    It 'trie par le champ ordre puis par nom de fichier' {
+        Save-TestMission -Dossier $script:Dossier -Nom 'a' -Mission (New-TestMission -Id 'a') | Out-Null
+        $b = New-TestMission -Id 'b'
+        $b['ordre'] = 0
+        Save-TestMission -Dossier $script:Dossier -Nom 'b' -Mission $b | Out-Null
+        (@(Get-MissionList -Chemin $script:Dossier) | ForEach-Object Id) -join ',' | Should -Be 'b,a'
     }
 }
 

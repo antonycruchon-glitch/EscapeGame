@@ -170,6 +170,36 @@ Describe 'Lot 4 - Remove-Evidence avec des preuves factices' {
         }
     }
 
+    It 'ferme un Bloc-notes qui a le fichier caché ouvert, puis supprime tout' {
+        $profil = Join-Path $script:Dossier 'profils\m.test'
+        New-Item -ItemType Directory -Path $profil -Force | Out-Null
+        $fichier = Join-Path $profil '.note.txt'
+        Set-Content -LiteralPath $fichier -Value 'PHOENIX'
+        Register-Evidence -Dossier $script:Dossier -Kind chemin -Data @{ chemin = $profil }
+
+        Start-Process -FilePath 'notepad.exe' -ArgumentList "`"$fichier`"" | Out-Null
+        $fenetre = $null
+        for ($i = 0; ($i -lt 20) -and (-not $fenetre); $i++) {
+            Start-Sleep -Milliseconds 500
+            $fenetre = Get-Process -Name 'notepad' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like '*.note.txt*' } | Select-Object -First 1
+        }
+        if (-not $fenetre) {
+            Set-ItResult -Skipped -Because 'aucune fenêtre Bloc-notes visible (session non interactive)'
+            return
+        }
+
+        try {
+            $resultat = Remove-Evidence -Dossier $script:Dossier
+
+            @($resultat.Erreurs) | Should -BeNullOrEmpty
+            Test-Path -LiteralPath $script:Dossier | Should -BeFalse
+            Get-Process -Id $fenetre.Id -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        }
+        finally {
+            Stop-Process -Id $fenetre.Id -Force -ErrorAction SilentlyContinue
+        }
+    }
+
     It 'ne touche pas à une source d''événements qui n''existe pas' {
         Register-Evidence -Dossier $script:Dossier -Kind source_evenement -Data @{ journal = 'Application'; source = 'EscapeGameSourceInexistante' }
         $resultat = Remove-Evidence -Dossier $script:Dossier

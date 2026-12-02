@@ -10,7 +10,8 @@ function Get-MissionList {
         Liste les missions disponibles dans le dossier des missions.
     .DESCRIPTION
         Parcourt les fichiers *.json du dossier, sauf ceux dont le nom commence par "_" (le modèle).
-        Retourne un objet par mission avec les propriétés Id, Titre et Fichier.
+        Retourne un objet par mission avec les propriétés Id, Titre, Fichier et Ordre, triées par Ordre
+        (champ "ordre" optionnel du JSON, 100 par défaut ; le tutoriel a 0 donc passe en premier) puis par nom de fichier.
         Un fichier JSON illisible est signalé par Write-Warning puis ignoré.
     .PARAMETER Chemin
         Dossier des missions.
@@ -28,6 +29,7 @@ function Get-MissionList {
         Where-Object { $_.Name -notlike '_*' } |
         Sort-Object Name
 
+    $resultats = New-Object System.Collections.ArrayList
     foreach ($fichier in $fichiers) {
         try {
             $mission = Get-Content -LiteralPath $fichier.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
@@ -48,12 +50,21 @@ function Get-MissionList {
             continue
         }
 
-        [pscustomobject]@{
+        $ordre = 100
+        if ($champs -contains 'ordre') {
+            $valeur = 0
+            if ([int]::TryParse([string]$mission.ordre, [ref]$valeur)) { $ordre = $valeur }
+        }
+
+        [void]$resultats.Add([pscustomobject]@{
             Id      = [string]$mission.id
             Titre   = [string]$mission.titre
             Fichier = $fichier.FullName
-        }
+            Ordre   = $ordre
+        })
     }
+
+    $resultats | Sort-Object Ordre, Fichier
 }
 
 function Import-Mission {
@@ -62,7 +73,7 @@ function Import-Mission {
         Charge une mission complète.
     .DESCRIPTION
         Lit le fichier JSON de la mission, vérifie les champs obligatoires (id, titre, histoire,
-        denouement, preuves, indices ; pour chaque indice : enonce, reponse, aides), remplace
+        denouement, preuves, indices ; champs facultatifs : ordreAleatoire, ordre, classement ; pour chaque indice : enonce, reponse, aides), remplace
         {dossier} par le dossier de travail dans tous les textes, puis retourne l'objet mission.
         Si un champ manque, lève une erreur qui nomme le champ et le fichier.
     .PARAMETER Chemin

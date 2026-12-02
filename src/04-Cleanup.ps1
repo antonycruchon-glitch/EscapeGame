@@ -92,6 +92,85 @@ function Get-EvidenceRegistry {
     foreach ($entree in $donnees) { $entree }
 }
 
+function Stop-PathViewer {
+    <#
+    .SYNOPSIS
+        Ferme le Bloc-notes (ou un éditeur simple) qui a ouvert un fichier du chemin donné.
+    .DESCRIPTION
+        Un fichier laissé ouvert dans le Bloc-notes par le joueur empêche ou gêne le nettoyage. On cherche
+        les processus notepad, notepad++ et wordpad dont le titre de fenêtre contient le nom d'un fichier du
+        chemin, ou dont la ligne de commande contient le chemin. Fermeture douce d'abord, puis forcée.
+        Ne lève jamais d'erreur.
+    .PARAMETER Chemin
+        Fichier ou dossier que l'on s'apprête à supprimer.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Chemin
+    )
+
+    try {
+        $noms = New-Object System.Collections.ArrayList
+        if (Test-Path -LiteralPath $Chemin -PathType Leaf) {
+            [void]$noms.Add((Split-Path -Path $Chemin -Leaf))
+        }
+        elseif (Test-Path -LiteralPath $Chemin -PathType Container) {
+            foreach ($fichier in Get-ChildItem -LiteralPath $Chemin -Recurse -File -Force -ErrorAction SilentlyContinue) {
+                [void]$noms.Add($fichier.Name)
+            }
+        }
+
+        $visionneuses = 'notepad', 'notepad++', 'wordpad'
+        foreach ($processus in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $visionneuses -contains $_.Name })) {
+            $concerne = $false
+            $titre = [string]$processus.MainWindowTitle
+            foreach ($nom in $noms) {
+                if ($titre.IndexOf($nom, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $concerne = $true }
+            }
+            if (-not $concerne) {
+                try {
+                    $ligne = [string](Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $($processus.Id)" -ErrorAction Stop).CommandLine
+                    if ($ligne.IndexOf($Chemin, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $concerne = $true }
+                }
+                catch { }
+            }
+            if ($concerne) {
+                [void]$processus.CloseMainWindow()
+                if (-not $processus.WaitForExit(2000)) {
+                    Stop-Process -Id $processus.Id -Force -ErrorAction SilentlyContinue
+                    [void]$processus.WaitForExit(2000)
+                }
+            }
+        }
+    }
+    catch { }
+}
+
+function Remove-PathWithRetry {
+    <#
+    .SYNOPSIS
+        Supprime un fichier ou un dossier en fermant d'abord les éditeurs qui l'ont ouvert, avec 3 essais.
+    .PARAMETER Chemin
+        Fichier ou dossier à supprimer.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Chemin
+    )
+
+    for ($essai = 1; $essai -le 3; $essai++) {
+        Stop-PathViewer -Chemin $Chemin
+        try {
+            Remove-Item -LiteralPath $Chemin -Recurse -Force -ErrorAction Stop
+            return
+        }
+        catch {
+            if ($essai -eq 3) { throw }
+            Start-Sleep -Milliseconds 700
+        }
+    }
+}
+
 function Remove-Evidence {
     <#
     .SYNOPSIS
@@ -99,7 +178,8 @@ function Remove-Evidence {
     .DESCRIPTION
         Lit registre.json et défait chaque entrée (processus d'abord, puis sources, puis chemins) : arrête le processus (seulement si le PID porte
         encore le chemin enregistré), retire la source d'événements, supprime les chemins. Supprime
-        ensuite le dossier de travail. Ne lève jamais d'erreur (le finally de Start-EscapeGame
+        ensuite le dossier de travail. Si le joueur a laissé le fichier caché ouvert dans le Bloc-notes, la
+        fenêtre est fermée avant la suppression (voir Stop-PathViewer). Ne lève jamais d'erreur (le finally de Start-EscapeGame
         l'appelle) et peut être relancé autant de fois que l'on veut.
         Garde-fous : le dossier de travail n'est supprimé que s'il contient un registre.json (ou
         s'il est vide), jamais s'il est à la racine d'un lecteur. Si une entrée n'a pas pu être
@@ -153,7 +233,7 @@ function Remove-Evidence {
                     }
                     'chemin' {
                         if (Test-Path -LiteralPath $entree.Data.chemin) {
-                            Remove-Item -LiteralPath $entree.Data.chemin -Recurse -Force -ErrorAction Stop
+                            Remove-PathWithRetry -Chemin $entree.Data.chemin
                             $supprimes++
                         }
                     }
@@ -182,7 +262,7 @@ function Remove-Evidence {
                 [void]$erreurs.Add("Le dossier '$Dossier' ne contient pas de registre.json : il n'est pas supprimé.")
             }
             else {
-                Remove-Item -LiteralPath $Dossier -Recurse -Force -ErrorAction Stop
+                Remove-PathWithRetry -Chemin $Dossier
                 $supprimes++
             }
         }

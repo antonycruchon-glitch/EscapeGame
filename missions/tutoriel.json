@@ -1,0 +1,53 @@
+{
+  "id": "tutoriel",
+  "titre": "Tutoriel : prenez vos marques (3 salles faciles)",
+  "histoire": "Bienvenue dans l'Escape Game sysadmin. Cette mission d'entraînement ne compte pas dans le classement : elle sert à vous familiariser avec le jeu. Tapez directement votre réponse, A pour une aide, Q pour quitter. Ouvrez une 2e fenêtre PowerShell (en administrateur) pour mener l'enquête. Le dossier du tutoriel est {dossier}.",
+  "denouement": "Bravo, vous savez maintenant chercher un processus, lire un journal d'événements et trouver un fichier caché. Vous êtes prêt pour les vraies missions.",
+  "ordreAleatoire": false,
+  "ordre": 0,
+  "classement": false,
+  "preuves": [
+    {
+      "type": "processus",
+      "nom": "tuto_helper"
+    },
+    {
+      "type": "evenement",
+      "source": "TutoSync",
+      "id": 6001,
+      "message": "TutoSync : le mot-code du tutoriel est SOLEIL."
+    },
+    {
+      "type": "fichier_cache",
+      "dossier": "tuto",
+      "nom": ".secret.txt",
+      "contenu": "BRAVO"
+    }
+  ],
+  "indices": [
+    {
+      "enonce": "Un processus dont le nom commence par tuto_ tourne sur la machine. Quel est son nom complet ?",
+      "reponse": "tuto_helper",
+      "aides": [
+        "Get-Process liste les processus en cours.",
+        "Get-Process tuto_*  affiche seulement ceux dont le nom commence par tuto_."
+      ]
+    },
+    {
+      "enonce": "Le journal Application contient un événement de la source TutoSync. Quel est le mot-code cité dans son message ?",
+      "reponse": "SOLEIL",
+      "aides": [
+        "Get-WinEvent lit les journaux d'événements ; celui à interroger s'appelle Application.",
+        "Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'TutoSync' } | Format-List Message"
+      ]
+    },
+    {
+      "enonce": "Dans le dossier {dossier}\\profils\\tuto se cache un fichier invisible. Quel mot contient-il ?",
+      "reponse": "BRAVO",
+      "aides": [
+        "Un fichier caché n'apparaît pas avec un simple Get-ChildItem : il faut ajouter -Force.",
+        "Get-ChildItem '{dossier}\\profils\\tuto' -Force, puis Get-Content sur le fichier trouvé."
+      ]
+    }
+  ]
+}
