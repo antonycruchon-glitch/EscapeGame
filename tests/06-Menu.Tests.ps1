@@ -17,12 +17,12 @@ BeforeAll {
     }
 }
 
-BeforeEach {
-    Mock Write-Host { }
-    Mock Read-Host { $script:Saisies.Dequeue() }
-}
-
 Describe 'Lot 6 - Select-Mission' {
+    BeforeEach {
+        Mock Write-Host { }
+        Mock Read-Host { $script:Saisies.Dequeue() }
+    }
+
     BeforeAll {
         $script:Missions = @(
             [pscustomobject]@{ Id = 'a'; Titre = 'Mission A'; Fichier = 'a.json' },
@@ -59,6 +59,11 @@ Describe 'Lot 6 - Select-Mission' {
 }
 
 Describe 'Lot 6 - Show-Story' {
+    BeforeEach {
+        Mock Write-Host { }
+        Mock Read-Host { $script:Saisies.Dequeue() }
+    }
+
     It 'affiche le titre et l''histoire' {
         $mission = [pscustomobject]@{ titre = 'Titre test'; histoire = 'Histoire test' }
         Show-Story -Mission $mission
@@ -77,6 +82,8 @@ Describe 'Lot 6 - Show-Menu' {
     }
 
     BeforeEach {
+        Mock Write-Host { }
+        Mock Read-Host { $script:Saisies.Dequeue() }
         Mock Get-CurrentClue { [pscustomobject]@{ enonce = 'Question test' } }
         Mock Get-RemainingTime { [timespan]::FromSeconds(754) }
     }
@@ -112,6 +119,11 @@ Describe 'Lot 6 - Show-Menu' {
 }
 
 Describe 'Lot 6 - Read-PlayerAnswer et Show-Message' {
+    BeforeEach {
+        Mock Write-Host { }
+        Mock Read-Host { $script:Saisies.Dequeue() }
+    }
+
     It 'Read-PlayerAnswer retourne le texte saisi' {
         Set-Saisies '  sys_helper '
         Read-PlayerAnswer | Should -Be '  sys_helper '
