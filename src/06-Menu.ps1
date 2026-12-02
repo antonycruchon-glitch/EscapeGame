@@ -17,7 +17,26 @@ function Select-Mission {
         [Parameter(Mandatory)][object[]]$Missions
     )
 
-    throw 'Lot 6 : Select-Mission est à implémenter.'
+    while ($true) {
+        Write-Host ''
+        Write-Host 'Missions disponibles :' -ForegroundColor Cyan
+        for ($i = 0; $i -lt $Missions.Count; $i++) {
+            Write-Host ('  {0}. {1}' -f ($i + 1), $Missions[$i].Titre)
+        }
+        Write-Host '  Q. Quitter'
+
+        $saisie = ([string](Read-Host 'Votre choix')).Trim()
+        if ($saisie -eq 'Q') {
+            return $null
+        }
+
+        $numero = 0
+        if ([int]::TryParse($saisie, [ref]$numero) -and ($numero -ge 1) -and ($numero -le $Missions.Count)) {
+            return [string]$Missions[$numero - 1].Id
+        }
+
+        Show-Message -Texte "Choix invalide : tapez un numéro de 1 à $($Missions.Count), ou Q pour quitter." -Type Erreur
+    }
 }
 
 function Show-Story {
@@ -32,7 +51,11 @@ function Show-Story {
         [Parameter(Mandatory)]$Mission
     )
 
-    throw 'Lot 6 : Show-Story est à implémenter.'
+    Write-Host ''
+    Write-Host ('=== {0} ===' -f $Mission.titre) -ForegroundColor Cyan
+    Write-Host ''
+    Write-Host $Mission.histoire
+    Write-Host ''
 }
 
 function Show-Menu {
@@ -52,7 +75,25 @@ function Show-Menu {
         [Parameter(Mandatory)]$Etat
     )
 
-    throw 'Lot 6 : Show-Menu est à implémenter.'
+    $indice = Get-CurrentClue -Etat $Etat
+    $restant = [timespan](Get-RemainingTime -Etat $Etat)
+    $total = @($Etat.Mission.indices).Count
+
+    Write-Host ''
+    Write-Host ('Indice {0}/{1}' -f ($Etat.IndiceCourant + 1), $total) -ForegroundColor Cyan
+    if ($indice) {
+        Write-Host $indice.enonce
+    }
+    Write-Host ('Temps restant : {0} min {1:00} s   |   Aides utilisées : {2}' -f [int][math]::Floor($restant.TotalMinutes), $restant.Seconds, $Etat.Aides)
+
+    while ($true) {
+        Write-Host 'R = répondre   A = aide   Q = quitter'
+        $saisie = ([string](Read-Host 'Votre choix')).Trim().ToUpperInvariant()
+        if ($saisie -in 'R', 'A', 'Q') {
+            return $saisie
+        }
+        Show-Message -Texte 'Choix invalide : tapez R, A ou Q.' -Type Erreur
+    }
 }
 
 function Read-PlayerAnswer {
@@ -63,7 +104,11 @@ function Read-PlayerAnswer {
     [CmdletBinding()]
     param()
 
-    throw 'Lot 6 : Read-PlayerAnswer est à implémenter.'
+    $saisie = Read-Host 'Votre réponse'
+    if ($null -eq $saisie) {
+        return ''
+    }
+    [string]$saisie
 }
 
 function Show-Message {
@@ -81,5 +126,6 @@ function Show-Message {
         [ValidateSet('Info', 'Succes', 'Erreur')][string]$Type = 'Info'
     )
 
-    throw 'Lot 6 : Show-Message est à implémenter.'
+    $couleurs = @{ Info = 'Cyan'; Succes = 'Green'; Erreur = 'Red' }
+    Write-Host $Texte -ForegroundColor $couleurs[$Type]
 }
